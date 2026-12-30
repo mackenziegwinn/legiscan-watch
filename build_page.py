@@ -46,7 +46,6 @@ STALE_DAYS = 90         # Hide a bill (unless High) if the scan has seen no chan
 FORGET_DAYS = 400       # Remove a bill from data/bills_all.json after this long with no change
 MAX_WORDS = 25          # Longest "What it does" text before it gets cut
 TOP_N = 6               # How many bills go in "Look at these first"
-EMAIL_MAX_PER_GROUP = 15  # Longest list of new (or changed) bills in the email text
 
 # Categories in page order: (key, heading, how it could affect the business,
 #   words in the search query that point here, words in the title/description that point here)
@@ -407,17 +406,17 @@ CSS = """
 --f:"Montserrat","Helvetica Neue",Arial,sans-serif}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
-html{scroll-behavior:smooth;scroll-padding-top:72px}
+html{scroll-behavior:smooth;scroll-padding-top:80px}
 body{margin:0;font-family:var(--f);color:var(--text);background:#fff;-webkit-font-smoothing:antialiased;font-size:15px;line-height:1.5}
 a{color:var(--navy2)}
 .wrap{max-width:1380px;margin:0 auto;padding:0 clamp(14px,4vw,56px)}
-#top{position:sticky;top:0;z-index:50;background:rgba(13,24,56,.95);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
-#top .wrap{display:flex;align-items:center;gap:16px;height:60px}
-#top img{height:36px;display:block}
-#top .name{color:#fff;font-weight:600;font-size:12px;letter-spacing:.18em;text-transform:uppercase;opacity:.8;border-left:1px solid rgba(255,255,255,.25);padding-left:16px;white-space:nowrap}
+#top{position:sticky;top:0;z-index:50;background:rgba(255,255,255,.97);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--grid);box-shadow:0 2px 12px rgba(13,24,56,.06)}
+#top .wrap{display:flex;align-items:center;gap:16px;height:66px}
+#top img{height:40px;display:block}
+#top .name{color:var(--navy);font-weight:600;font-size:12px;letter-spacing:.18em;text-transform:uppercase;border-left:1px solid var(--grid);padding-left:16px;white-space:nowrap}
 #top nav{margin-left:auto;display:flex;gap:4px}
-#top nav a{color:rgba(255,255,255,.75);text-decoration:none;font-weight:600;font-size:12px;letter-spacing:.12em;text-transform:uppercase;padding:8px 12px;border-radius:999px;white-space:nowrap}
-#top nav a:hover{color:#fff;background:rgba(255,255,255,.12)}
+#top nav a{color:var(--navy);text-decoration:none;font-weight:600;font-size:12px;letter-spacing:.12em;text-transform:uppercase;padding:8px 12px;border-radius:999px;white-space:nowrap}
+#top nav a:hover{color:var(--greend);background:var(--greensoft)}
 .hero{background:linear-gradient(160deg,var(--deep),var(--navy) 75%);color:#fff;position:relative;overflow:hidden;padding:clamp(36px,6vw,80px) 0 clamp(32px,4.5vw,56px)}
 .hero::before,.hero::after{content:"";position:absolute;border-radius:50%;pointer-events:none}
 .hero::before{width:62vw;height:62vw;right:-20vw;top:-30vw;background:radial-gradient(circle,rgba(119,163,64,.34),transparent 65%)}
@@ -491,10 +490,10 @@ details.fold[open]>summary h2::after{transform:rotate(45deg)}
 .hidden-list{margin:12px 0 0;padding-left:20px;font-size:14px;columns:2 420px;column-gap:40px}
 .hidden-list li{margin:4px 0;break-inside:avoid}
 .hidden-list .why{color:var(--muted)}
-footer{background:var(--deep);color:rgba(255,255,255,.8);padding:34px 0 40px;margin-top:clamp(40px,5vw,70px);font-size:13.5px}
+footer{background:var(--mist);border-top:1px solid var(--grid);color:var(--muted);padding:34px 0 40px;margin-top:clamp(40px,5vw,70px);font-size:13.5px}
 footer .wrap{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;flex-wrap:wrap}
 footer img{height:40px;display:block;margin-bottom:10px}
-footer a{color:#B5D98A}
+footer a{color:var(--navy2)}
 @media (max-width:1100px){#top nav{display:none}.stats{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:820px){
  #top .name{display:none}
@@ -618,12 +617,12 @@ def build_html(prep, latest):
         ("dead", "For awareness: died this session",
          "Dead or vetoed bills on the top topics. Similar bills often come back next session.")]
     run_date = nice_date(latest.get("run_date"))
-    logo_white = asset_data_uri("marrick-logo-white.png", "image/png")
+    logo_src = asset_data_uri("marrick-logo.png", "image/png")
     font = asset_data_uri("montserrat.woff", "font/woff")
     font_css = ('@font-face{font-family:"Montserrat";font-weight:100 900;font-style:normal;'
                 f'font-display:swap;src:url({font}) format("woff")}}') if font else ""
-    logo = (f'<img src="{logo_white}" alt="Marrick">' if logo_white
-            else '<strong style="color:#fff;font-size:20px">MARRICK</strong>')
+    logo = (f'<img src="{logo_src}" alt="Marrick">' if logo_src
+            else '<strong style="color:#1F3266;font-size:20px">MARRICK</strong>')
 
     out = [f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
@@ -756,43 +755,27 @@ def plural(n, one, many):
 
 
 def email_text(prep, latest):
-    """Plain text that survives any email client (no colors needed: emoji carry them)."""
+    """Short plain-text email: only counts by concern level and the page link (no bill details)."""
     items = [r for r in prep["latest"] if not r["_why"]]
+    run = nice_date(latest.get("run_date"))
+
+    def line(marker, label, group):
+        by = {s: sum(1 for r in group if r["_sev"] == s) for s in ("High", "Medium", "Low")}
+        return (f"{marker} {label}: {len(group)}   "
+                f"(🔴 {by['High']} High · 🟠 {by['Medium']} Medium · 🟡 {by['Low']} Low)")
+
     new = [r for r in items if r["_latest"] == "new"]
     changed = [r for r in items if r["_latest"] == "changed"]
-    noise = len(prep["latest"]) - len(items)
-    run = nice_date(latest.get("run_date"))
-    lines = [f"Subject: Legislative Watch: {len(new)} new, {len(changed)} changed ({run})", "",
-             "Hi all,", "",
-             f"Today's scan found {len(new)} new and {len(changed)} changed "
-             f"{plural(len(new) + len(changed), 'bill', 'bills')} that may affect Marrick.",
-             f"Full color-coded page: {PAGE_URL}", ""]
-    for marker, title, group in (("🆕", "NEW", new), ("🔄", "CHANGED", changed)):
-        if not group:
-            continue
-        lines += [f"{marker} {title} ({len(group)})", ""]
-        for r in group[:EMAIL_MAX_PER_GROUP]:
-            lines.append(f"{SEV_EMOJI[r['_sev']]} {r['_sev'].upper()} · {state_name(r)} "
-                         f"{r.get('bill_number')} · {CAT_TITLE[r['_cat']]}")
-            if title == "CHANGED":
-                lines.append(f"   What changed: {changes_text(r)}")
-            lines.append(f"   {r['_headline']}")
-            when = nice_date(r.get("last_action_date") or r.get("status_date"))
-            lines.append(f"   Status: {r.get('status')}" + (f", {when}" if when else ""))
-            if safe_url(r.get("url")):
-                lines.append(f"   Read it: {r.get('url')}")
-            lines.append("")
-        if len(group) > EMAIL_MAX_PER_GROUP:
-            lines += [f"   + {len(group) - EMAIL_MAX_PER_GROUP} more on the page.", ""]
-    if not items:
-        lines += ["Nothing relevant was new or changed today.", ""]
-    if noise:
-        lines += [f"({noise} other {plural(noise, 'match', 'matches')} looked like noise and "
-                  "{} left out. See the bottom of the page.)".format(
-                      plural(noise, "was", "were")), ""]
-    lines.append("Auto-generated from LegiScan keyword search; not reviewed by a person. "
-                 "Bill data from LegiScan (legiscan.com), CC BY 4.0.")
-    return "\n".join(lines)
+    return "\n".join([
+        f"Subject: Legislative Watch: {len(new)} new, {len(changed)} changed ({run})", "",
+        "Hi all,", "",
+        "Today's LegiScan scan found:", "",
+        line("🆕", "New bills", new),
+        line("🔄", "Changed bills", changed), "",
+        "See what they are and how they could affect us (color-coded, sorted by topic and state):",
+        PAGE_URL, "",
+        "Auto-generated from LegiScan keyword search; not reviewed by a person.",
+    ])
 
 
 def build_report(prep, latest):
@@ -839,7 +822,7 @@ def build_report(prep, latest):
                          f"({md(r['_why'])})")
         lines += ["", "</details>", ""]
     lines += ["### Ready-to-send email text", "",
-              "Plain text, so it looks the same in any email app.", "", "```text",
+              "Plain text with counts only, so it looks the same in any email app. Bill details are on the page.", "", "```text",
               email_text(prep, latest), "```", "",
               "_Auto-generated from LegiScan keyword search. Not reviewed by a person._  ",
               f"_{ATTRIBUTION}._"]
