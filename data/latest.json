@@ -1,94 +1,251 @@
 {
   "run_date": "2026-12-30",
   "attribution": "Bill data from LegiScan (https://legiscan.com), CC BY 4.0",
-  "queries_used_this_run": 13,
+  "queries_used_this_run": 69,
   "search_hits_above_threshold": 124,
-  "new_or_changed": [
+  "new_or_changed": [],
+  "deferred_to_next_run": 0,
+  "introduced_dates": [
     {
-      "bill_id": "2168221",
-      "state": "SC",
-      "bill_number": "H3632",
-      "title": "South Carolina Legal Consumer Protection Act",
-      "description": "Amend The South Carolina Code Of Laws By Enacting The \u201csouth Carolina Legal Consumer Protection Act\u201d By Adding Section 40\u20115\u2011365 So As To Prohibit The Compensated Sale And Referral Of Prospective Legal Clients, Provide Consumer Protections, Establish Penalties And Remedies, And Preserve Lawful Advertising And Financing Arrangements.view Full Text",
-      "status_code": 0,
-      "status": "Prefiled",
-      "status_date": null,
-      "last_action_date": "2026-12-10",
-      "last_action": "Prefiled",
-      "session": "127th General Assembly",
-      "url": "https://legiscan.com/SC/bill/H3632/2027",
-      "state_link": "https://www.scstatehouse.gov/billsearch.php?billnumbers=3632&session=127&summary=B",
-      "change_hash": "9a3f1ee150fe01d8dfa30f95df8e1295",
-      "reason": "new",
-      "relevance": 61.0,
-      "matched_queries": [
-        "\"litigation financing\" OR \"litigation funding\" OR \"third-party litigation\""
-      ]
+      "bill_id": "1900443",
+      "introduced_date": "2025-01-08"
     },
     {
-      "bill_id": "2141094",
-      "state": "RI",
-      "bill_number": "S3196",
-      "title": "Makes litigation loan agreements subject to state usury laws.",
-      "description": "COURTS AND CIVIL PROCEDURE -- PROCEDURE GENERALLY -- LITIGATION LENDING AGREEMENTS - Makes litigation loan agreements subject to state usury laws.",
-      "status_code": 1,
-      "status": "Introduced",
-      "status_date": "2026-04-03",
-      "last_action_date": "2026-04-16",
-      "last_action": "Committee recommended measure be held for further study",
-      "session": "2026 Regular Session",
-      "url": "https://legiscan.com/RI/bill/S3196/2026",
-      "state_link": "https://status.rilegislature.gov/",
-      "change_hash": "ebf7f1384558d7b005325bb35951d860",
-      "reason": "new",
-      "relevance": 61.0,
-      "matched_queries": [
-        "\"litigation financing\" OR \"litigation funding\" OR \"third-party litigation\""
-      ]
+      "bill_id": "1903307",
+      "introduced_date": "2025-01-08"
     },
     {
-      "bill_id": "2115162",
-      "state": "RI",
-      "bill_number": "H7751",
-      "title": "Makes litigation loan agreements subject to state usury laws.",
-      "description": "COURTS AND CIVIL PROCEDURE -- PROCEDURE GENERALLY -- LITIGATION LENDING AGREEMENTS - Makes litigation loan agreements subject to state usury laws.",
-      "status_code": 1,
-      "status": "Introduced",
-      "status_date": "2026-02-12",
-      "last_action_date": "2026-06-02",
-      "last_action": "Meeting postponed (06/03/2026)",
-      "session": "2026 Regular Session",
-      "url": "https://legiscan.com/RI/bill/H7751/2026",
-      "state_link": "https://status.rilegislature.gov/",
-      "change_hash": "44c04c2654e6ac9742649b338d146c21",
-      "reason": "new",
-      "relevance": 61.0,
-      "matched_queries": [
-        "\"litigation financing\" OR \"litigation funding\" OR \"third-party litigation\""
-      ]
+      "bill_id": "1904247",
+      "introduced_date": "2025-01-08"
     },
     {
-      "bill_id": "2138604",
-      "state": "MA",
-      "bill_number": "H5281",
-      "title": "Study Order",
-      "description": "Relativerelative to fraud, exploitation, criminal offenses, firearms, drugs, juvenile matters and other judiciary related issues",
-      "status_code": 1,
-      "status": "Introduced",
-      "status_date": "2026-03-26",
-      "last_action_date": "2026-03-26",
-      "last_action": "Reported from the committee on The Judiciary (under House Rule 27)",
-      "session": "194th General Court",
-      "url": "https://legiscan.com/MA/bill/H5281/2025",
-      "state_link": "https://malegislature.gov/Bills/194/H5281",
-      "change_hash": "e24e7acf00d172ccd17d99b55c2ebe2f",
-      "reason": "new",
-      "relevance": 60.0,
-      "matched_queries": [
-        "\"litigation financing\" OR \"litigation funding\" OR \"third-party litigation\""
-      ]
+      "bill_id": "1905841",
+      "introduced_date": "2025-01-08"
+    },
+    {
+      "bill_id": "1916743",
+      "introduced_date": "2025-01-13"
+    },
+    {
+      "bill_id": "1917393",
+      "introduced_date": "2025-01-14"
+    },
+    {
+      "bill_id": "1931228",
+      "introduced_date": "2025-01-21"
+    },
+    {
+      "bill_id": "1937121",
+      "introduced_date": "2025-01-22"
+    },
+    {
+      "bill_id": "1940208",
+      "introduced_date": "2025-01-24"
+    },
+    {
+      "bill_id": "1941049",
+      "introduced_date": "2025-01-24"
+    },
+    {
+      "bill_id": "1945751",
+      "introduced_date": "2025-01-29"
+    },
+    {
+      "bill_id": "1949657",
+      "introduced_date": "2025-01-30"
+    },
+    {
+      "bill_id": "1949666",
+      "introduced_date": "2025-01-30"
+    },
+    {
+      "bill_id": "1950868",
+      "introduced_date": "2025-02-03"
+    },
+    {
+      "bill_id": "1950873",
+      "introduced_date": "2025-02-03"
+    },
+    {
+      "bill_id": "1950956",
+      "introduced_date": "2025-02-03"
+    },
+    {
+      "bill_id": "1951153",
+      "introduced_date": "2025-02-03"
+    },
+    {
+      "bill_id": "1951198",
+      "introduced_date": "2025-02-03"
+    },
+    {
+      "bill_id": "1955011",
+      "introduced_date": "2025-02-04"
+    },
+    {
+      "bill_id": "1957339",
+      "introduced_date": "2025-02-05"
+    },
+    {
+      "bill_id": "1960057",
+      "introduced_date": "2025-02-06"
+    },
+    {
+      "bill_id": "1962770",
+      "introduced_date": "2025-02-07"
+    },
+    {
+      "bill_id": "1963675",
+      "introduced_date": "2025-02-10"
+    },
+    {
+      "bill_id": "1973481",
+      "introduced_date": "2025-02-18"
+    },
+    {
+      "bill_id": "1978856",
+      "introduced_date": "2025-02-20"
+    },
+    {
+      "bill_id": "1980562",
+      "introduced_date": "2025-02-21"
+    },
+    {
+      "bill_id": "1990086",
+      "introduced_date": "2025-03-03"
+    },
+    {
+      "bill_id": "1992075",
+      "introduced_date": "2025-03-05"
+    },
+    {
+      "bill_id": "1992157",
+      "introduced_date": "2025-03-05"
+    },
+    {
+      "bill_id": "1992938",
+      "introduced_date": "2025-03-05"
+    },
+    {
+      "bill_id": "1996372",
+      "introduced_date": "2025-03-10"
+    },
+    {
+      "bill_id": "1999142",
+      "introduced_date": "2025-02-27"
+    },
+    {
+      "bill_id": "1999244",
+      "introduced_date": "2025-02-27"
+    },
+    {
+      "bill_id": "2000521",
+      "introduced_date": "2025-02-27"
+    },
+    {
+      "bill_id": "2002648",
+      "introduced_date": "2025-02-27"
+    },
+    {
+      "bill_id": "2005582",
+      "introduced_date": "2025-03-12"
+    },
+    {
+      "bill_id": "2008956",
+      "introduced_date": "2025-03-17"
+    },
+    {
+      "bill_id": "2009016",
+      "introduced_date": "2025-03-17"
+    },
+    {
+      "bill_id": "2010618",
+      "introduced_date": "2025-03-18"
+    },
+    {
+      "bill_id": "2011362",
+      "introduced_date": "2025-03-20"
+    },
+    {
+      "bill_id": "2012677",
+      "introduced_date": "2025-03-24"
+    },
+    {
+      "bill_id": "2013552",
+      "introduced_date": "2025-03-24"
+    },
+    {
+      "bill_id": "2018187",
+      "introduced_date": "2025-04-01"
+    },
+    {
+      "bill_id": "2021638",
+      "introduced_date": "2025-04-07"
+    },
+    {
+      "bill_id": "2027991",
+      "introduced_date": "2025-05-01"
+    },
+    {
+      "bill_id": "2032879",
+      "introduced_date": "2025-05-20"
+    },
+    {
+      "bill_id": "2032921",
+      "introduced_date": "2025-05-20"
+    },
+    {
+      "bill_id": "2046180",
+      "introduced_date": "2025-10-10"
+    },
+    {
+      "bill_id": "2050261",
+      "introduced_date": "2025-02-03"
+    },
+    {
+      "bill_id": "2052132",
+      "introduced_date": "2025-11-10"
+    },
+    {
+      "bill_id": "2052275",
+      "introduced_date": "2025-11-12"
+    },
+    {
+      "bill_id": "2053163",
+      "introduced_date": "2025-11-18"
+    },
+    {
+      "bill_id": "2053243",
+      "introduced_date": "2025-11-18"
+    },
+    {
+      "bill_id": "2053911",
+      "introduced_date": "2025-11-24"
+    },
+    {
+      "bill_id": "2053981",
+      "introduced_date": "2025-11-24"
+    },
+    {
+      "bill_id": "2053990",
+      "introduced_date": "2025-11-24"
+    },
+    {
+      "bill_id": "2055039",
+      "introduced_date": "2025-12-01"
+    },
+    {
+      "bill_id": "2055445",
+      "introduced_date": "2025-12-01"
+    },
+    {
+      "bill_id": "2056409",
+      "introduced_date": "2025-12-03"
+    },
+    {
+      "bill_id": "2058837",
+      "introduced_date": "2025-12-15"
     }
   ],
-  "deferred_to_next_run": 0,
   "errors": []
 }
