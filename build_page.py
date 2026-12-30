@@ -7,8 +7,10 @@ Runs right after scan.py in the GitHub Action. It:
      every bill seen (keyed by bill_id), so the page shows current state, not just today.
   2. Puts each bill in a category and gives it a severity using simple keyword rules.
      No AI is involved, and the page says so.
-  3. Writes one self-contained file, docs/index.html (inline CSS, a few lines of
-     optional JavaScript for the filters, no outside fonts, scripts or images).
+  3. Writes one self-contained file, docs/index.html, in Marrick colors. The logo and
+     font in page_assets/ are embedded in the file; nothing loads from other websites.
+  4. If scan.py wrote data/report.md (the GitHub issue), rewrites it with New and Changed
+     sections, a link to the page, and a ready-to-send plain-text email.
 
 Usage:  python build_page.py [older_latest.json ...]
 Extra files are merged first. That was used once to load the earlier scan runs.
@@ -16,6 +18,7 @@ Extra files are merged first. That was used once to load the earlier scan runs.
 Standard library only. It never reads or needs the API key.
 Bill data from LegiScan is licensed CC BY 4.0, so the page credits LegiScan.
 """
+import base64
 import datetime
 import html
 import json
@@ -30,6 +33,9 @@ LATEST_FILE = DATA / "latest.json"
 ALL_FILE = DATA / "bills_all.json"
 DOCS = Path("docs")
 PAGE_FILE = DOCS / "index.html"
+REPORT_FILE = DATA / "report.md"
+ASSETS = Path("page_assets")  # Marrick logo and Montserrat font, embedded into the page
+PAGE_URL = "https://mackenziegwinn.github.io/legiscan-watch/"
 
 # ---------------------------------------------------------------------------
 # Settings you can change
@@ -39,7 +45,8 @@ HIGH_PASSED_DAYS = 90   # Any relevant bill Enrolled/Passed this recently counts
 STALE_DAYS = 90         # Hide a bill (unless High) if the scan has seen no change in this long
 FORGET_DAYS = 400       # Remove a bill from data/bills_all.json after this long with no change
 MAX_WORDS = 25          # Longest "What it does" text before it gets cut
-TOP_N = 5               # How many bills go in "Look at these first"
+TOP_N = 6               # How many bills go in "Look at these first"
+EMAIL_MAX_PER_GROUP = 15  # Longest list of new (or changed) bills in the email text
 
 # Categories in page order: (key, heading, how it could affect the business,
 #   words in the search query that point here, words in the title/description that point here)
@@ -136,7 +143,8 @@ def load_json(path, default):
 
 
 def merge(store, latest):
-    """Fold one latest.json into the store. Newer runs win; first_seen is kept."""
+    """Fold one latest.json into the store. Newer runs win; first_seen is kept.
+    For bills we already had, note what changed (status, latest action, wording)."""
     run = latest.get("run_date") or TODAY.isoformat()
     for rec in latest.get("new_or_changed") or []:
         bill_id = str(rec.get("bill_id"))
@@ -144,9 +152,30 @@ def merge(store, latest):
         if old and old.get("last_changed", "") > run:
             continue
         new = dict(rec)
+        if old and old.get("change_hash") == rec.get("change_hash"):
+            new["changes"] = old.get("changes", [])  # same version seen again (a re-run)
+        elif old:
+            new["changes"] = describe_changes(old, rec)
+        elif rec.get("reason") == "changed":
+            new["changes"] = ["Updated on LegiScan (earlier details were not saved)"]
+        else:
+            new["changes"] = []
         new["first_seen"] = old.get("first_seen", run) if old else run
         new["last_changed"] = run
         store[bill_id] = new
+
+
+def describe_changes(old, new):
+    out = []
+    if old.get("status") != new.get("status"):
+        out.append(f"Status {old.get('status')} → {new.get('status')}")
+    if new.get("last_action") and (old.get("last_action"), old.get("last_action_date")) != \
+            (new.get("last_action"), new.get("last_action_date")):
+        out.append(f"New action {nice_date(new.get('last_action_date'))}: "
+                   f"{shorten(' '.join(str(new['last_action']).split()), 12)}")
+    if (old.get("title"), old.get("description")) != (new.get("title"), new.get("description")):
+        out.append("Title or summary reworded")
+    return out or ["Details updated on LegiScan (text, votes or sponsors)"]
 
 
 def forget_old(store):
@@ -188,7 +217,7 @@ def classify(rec):
     relevant = has_any(text, RELEVANT_TERMS) or has_any(text, cat_terms)
 
     if has_any(text, EXCLUDE_TERMS) and not has_any(text, STRONG_TERMS):
-        return "other", "Low", "Likely noise (matched the exclude list)"
+        return "other", "Low", "Likely noise: matched the exclude list"
 
     # Pick a category in three passes: specific words in the title/description first,
     # then which search query found the bill, then broad tort words as a last resort.
@@ -309,85 +338,182 @@ def mountain_now():
 
 
 # ---------------------------------------------------------------------------
+# Preparing bills for the page and the issue
+# ---------------------------------------------------------------------------
+SEV_RANK = {"High": 0, "Medium": 1, "Low": 2}
+SEV_EMOJI = {"High": "🔴", "Medium": "🟠", "Low": "🟡"}
+CAT_TITLE = {c[0]: c[1] for c in CATEGORIES}
+CAT_ORDER = {c[0]: i for i, c in enumerate(CATEGORIES)}
+
+
+def prepare(store, latest):
+    """Classify every stored bill. Returns a dict of lists used by the page and the issue."""
+    latest_ids = {str(r.get("bill_id")) for r in latest.get("new_or_changed") or []}
+    sections = {c[0]: [] for c in CATEGORIES}
+    sections["dead"] = []
+    hidden, in_latest = [], []
+    for bill_id, stored in store.items():
+        rec = dict(stored)
+        category, severity, hidden_reason = classify(rec)
+        rec.update(_cat=category, _sev=severity, _headline=headline(rec),
+                   _impact=next(c[2] for c in CATEGORIES if c[0] == category),
+                   _why=hidden_reason,
+                   _latest=(rec.get("reason") or "new") if bill_id in latest_ids else "")
+        if rec["_latest"]:
+            in_latest.append(rec)
+        if hidden_reason:
+            hidden.append(rec)
+        elif rec.get("status_code") in STATUS_DEAD:
+            sections["dead"].append(rec)
+        else:
+            sections[category].append(rec)
+    shown = [r for recs in sections.values() for r in recs]
+    return {"sections": sections, "hidden": hidden, "shown": shown,
+            "latest": sorted(in_latest, key=latest_sort_key)}
+
+
+def latest_sort_key(rec):
+    return (rec["_latest"] != "new", SEV_RANK[rec["_sev"]], CAT_ORDER.get(rec["_cat"], 99),
+            bill_sort_key(rec))
+
+
+def state_name(rec):
+    state = rec.get("state") or ""
+    return STATE_NAMES.get(state, state)
+
+
+def changes_text(rec):
+    if rec["_latest"] != "changed":
+        return ""
+    return "; ".join(rec.get("changes") or ["Details updated on LegiScan"])
+
+
+# ---------------------------------------------------------------------------
 # HTML
 # ---------------------------------------------------------------------------
 e = html.escape
 
+
+def asset_data_uri(name, mime):
+    path = ASSETS / name
+    if not path.exists():
+        return ""
+    return f"data:{mime};base64," + base64.b64encode(path.read_bytes()).decode()
+
+
 CSS = """
-:root{--ink:#1d2433;--muted:#566072;--line:#c3cbd8;--head:#e4eaf3;--zebra:#f5f7fb;--bg:#eef1f5;--brand:#16325c}
+:root{--navy:#1F3266;--navy2:#2B4583;--deep:#0D1838;--green:#77A340;--greend:#4F7A22;--greensoft:#EAF3DF;
+--mist:#F3F6FA;--grid:#D9E1EB;--text:#141B33;--muted:#56657C;--shadow:0 10px 34px rgba(13,24,56,.10);
+--f:"Montserrat","Helvetica Neue",Arial,sans-serif}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
-body{margin:0;font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg)}
-a{color:#1a4fa0}
-.wrap{max-width:1320px;margin:0 auto;padding:0 20px}
-header.top{background:var(--brand);color:#fff;padding:18px 0 16px}
-header.top h1{margin:0;font-size:26px;letter-spacing:.01em}
-header.top p{margin:4px 0 0;color:#d3ddef}
-.note{background:#fff8e1;border:1px solid #efd27a;border-left:5px solid #d99a00;padding:9px 14px;border-radius:6px;margin:16px 0}
-.glance{display:grid;grid-template-columns:minmax(240px,320px) 1fr;gap:18px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:14px}
-.glance h2{font-size:16px;margin:0 0 8px}
-.counts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.count{border-radius:8px;padding:10px 6px;text-align:center;font-weight:600;border:1px solid}
-.count b{display:block;font-size:30px;line-height:1.1}
-.count.High{background:#fde3e1;color:#8c1d15;border-color:#f0a59e}
-.count.Medium{background:#ffead2;color:#8a3b00;border-color:#f4b26b}
-.count.Low{background:#f3f2df;color:#4c4a33;border-color:#d6d3a8}
-.first ol{margin:0;padding-left:22px}
-.first li{margin:5px 0}
-.first .none{color:var(--muted);margin:0}
-.jump{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
-.jump a{background:#fff;border:1px solid var(--line);border-radius:999px;padding:4px 11px;text-decoration:none;color:var(--brand);font-size:14px}
-.jump a:hover{background:var(--head)}
-.jump a span{color:var(--muted)}
-.filters{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:0 0 16px;font-size:14px}
-.filters select{font:inherit;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:#fff}
-.cat{margin:0 0 26px}
-.cat h2{font-size:20px;display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 2px}
-.num{background:var(--brand);color:#fff;border-radius:50%;width:28px;height:28px;display:inline-grid;place-items:center;font-size:14px;flex:none}
-.badge{background:#dde4ef;border-radius:999px;padding:1px 10px;font-size:14px;font-weight:600}
-.impact{margin:0 0 8px;color:var(--muted)}
-details.cat>summary{cursor:pointer;list-style:none}
-details.cat>summary::-webkit-details-marker{display:none}
-details.cat>summary h2::after{content:"Show";font-size:13px;font-weight:600;color:#1a4fa0;border:1px solid var(--line);border-radius:6px;padding:1px 8px;background:#fff}
-details.cat[open]>summary h2::after{content:"Hide"}
-table{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--line);table-layout:fixed}
-th,td{border:1px solid var(--line);padding:8px 10px;vertical-align:top;text-align:left;overflow-wrap:break-word}
-th{background:var(--head);font-size:12.5px;text-transform:uppercase;letter-spacing:.04em;color:#2d3646}
-tbody tr:nth-child(even){background:var(--zebra)}
-tbody tr.today{background:#fff6d6;box-shadow:inset 5px 0 0 #d99a00}
-col.c-state{width:11%}col.c-bill{width:8%}col.c-sev{width:9.5%}col.c-what{width:25.5%}col.c-affect{width:22%}col.c-status{width:13%}col.c-links{width:11%}
-.pill{display:inline-block;border-radius:999px;padding:1px 9px;font-size:12.5px;font-weight:700;white-space:nowrap;border:1px solid}
-.sev-High{background:#fde3e1;color:#8c1d15;border-color:#f0a59e}
-.sev-Medium{background:#ffead2;color:#8a3b00;border-color:#f4b26b}
-.sev-Low{background:#f3f2df;color:#4c4a33;border-color:#d6d3a8}
-.st-live{background:#e2ecfd;color:#173f7a;border-color:#a8c3ef}
-.st-engrossed{background:#ddf3ef;color:#0f5148;border-color:#93d3c7}
-.st-passed{background:#ece5fe;color:#43208f;border-color:#bba8f2}
-.st-dead{background:#eceef1;color:#454c59;border-color:#c5cad2}
-.tag{display:inline-block;margin-top:4px;font-size:11.5px;font-weight:700;color:#7a4b00;background:#ffe9a8;border-radius:4px;padding:0 5px}
-.small{display:block;color:var(--muted);font-size:12.5px;margin-top:3px}
-.bill{font-weight:700;white-space:nowrap}
-td.links a{display:block;margin-bottom:3px}
-.hidden-list{margin:8px 0 0;padding-left:20px;font-size:14px}
-.hidden-list li{margin:3px 0}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+body{margin:0;font-family:var(--f);color:var(--text);background:#fff;-webkit-font-smoothing:antialiased;font-size:15px;line-height:1.5}
+a{color:var(--navy2)}
+.wrap{max-width:1380px;margin:0 auto;padding:0 clamp(14px,4vw,56px)}
+#top{position:sticky;top:0;z-index:50;background:rgba(13,24,56,.95);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+#top .wrap{display:flex;align-items:center;gap:16px;height:60px}
+#top img{height:36px;display:block}
+#top .name{color:#fff;font-weight:600;font-size:12px;letter-spacing:.18em;text-transform:uppercase;opacity:.8;border-left:1px solid rgba(255,255,255,.25);padding-left:16px;white-space:nowrap}
+#top nav{margin-left:auto;display:flex;gap:4px}
+#top nav a{color:rgba(255,255,255,.75);text-decoration:none;font-weight:600;font-size:12px;letter-spacing:.12em;text-transform:uppercase;padding:8px 12px;border-radius:999px;white-space:nowrap}
+#top nav a:hover{color:#fff;background:rgba(255,255,255,.12)}
+.hero{background:linear-gradient(160deg,var(--deep),var(--navy) 75%);color:#fff;position:relative;overflow:hidden;padding:clamp(36px,6vw,80px) 0 clamp(32px,4.5vw,56px)}
+.hero::before,.hero::after{content:"";position:absolute;border-radius:50%;pointer-events:none}
+.hero::before{width:62vw;height:62vw;right:-20vw;top:-30vw;background:radial-gradient(circle,rgba(119,163,64,.34),transparent 65%)}
+.hero::after{width:46vw;height:46vw;left:-16vw;bottom:-28vw;background:radial-gradient(circle,rgba(73,110,190,.45),transparent 65%)}
+.hero .wrap{position:relative;z-index:1}
+.eyebrow{display:block;font-weight:700;font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:var(--greend);margin-bottom:10px}
+.hero .eyebrow{color:#B5D98A}
+h1{font-size:clamp(30px,4.8vw,62px);font-weight:600;line-height:1.08;letter-spacing:-.015em;margin:0}
+.sub{max-width:62ch;margin:14px 0 0;font-size:clamp(15px,1.35vw,19px);color:rgba(255,255,255,.84)}
+.rule{display:block;width:72px;height:5px;border-radius:3px;background:var(--green);margin:16px 0 18px}
+.stats{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin-top:28px}
+.stat{display:block;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.17);border-radius:18px;padding:16px 18px;text-decoration:none;color:#fff;transition:background .25s,transform .25s}
+a.stat:hover{background:rgba(255,255,255,.14);transform:translateY(-3px)}
+.stat b{display:block;font-size:clamp(28px,3.2vw,44px);font-weight:600;line-height:1;letter-spacing:-.02em}
+.stat span{display:block;margin-top:8px;font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:rgba(255,255,255,.72)}
+.stat.new b{color:#B5D98A}.stat.chg b{color:#FFD37A}.stat.high b{color:#FF9F95}.stat.med b{color:#FFC07A}.stat.low b{color:#EDE39A}
+.note{margin-top:22px;border-left:6px solid var(--green);background:rgba(255,255,255,.08);padding:12px 18px;border-radius:0 14px 14px 0;font-size:13.5px;color:rgba(255,255,255,.88);max-width:920px}
+.sec{padding:clamp(34px,4.5vw,60px) 0}
+.mist{background:var(--mist)}
+h2{font-size:clamp(23px,2.7vw,36px);font-weight:600;line-height:1.15;letter-spacing:-.015em;color:var(--navy);margin:0;display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+.count{font-size:13px;font-weight:700;background:var(--greensoft);color:var(--greend);border-radius:999px;padding:3px 12px;letter-spacing:.02em}
+.lead{color:var(--muted);margin:8px 0 18px;max-width:80ch}
+.lead b{color:var(--navy)}
+.firstlist{list-style:none;margin:0;padding:0;display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(290px,1fr))}
+.fcard{background:#fff;border:1px solid #E4EAF2;border-radius:22px;box-shadow:var(--shadow);padding:20px 22px;position:relative;transition:transform .3s,box-shadow .3s}
+.fcard:hover{transform:translateY(-4px);box-shadow:0 18px 44px rgba(13,24,56,.15)}
+.fcard .big{position:absolute;right:18px;top:8px;font-size:58px;font-weight:700;line-height:1;color:transparent;-webkit-text-stroke:2px #C9DBB2}
+.fcard h3{margin:10px 0 6px;font-size:19px;font-weight:600;color:var(--navy);letter-spacing:-.01em}
+.fcard h3 a{color:inherit;text-decoration:none}.fcard h3 a:hover{text-decoration:underline}
+.fcard p{margin:0 0 12px;color:#33405A;font-size:14px}
+.fcard .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.empty{background:#fff;border:1.5px dashed var(--grid);border-radius:16px;padding:16px 18px;color:var(--muted);margin:0}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 16px}
+.chips a{font-weight:600;font-size:12px;letter-spacing:.08em;text-transform:uppercase;padding:9px 14px;border-radius:999px;border:1.5px solid var(--grid);background:#fff;color:var(--navy);text-decoration:none;transition:.2s}
+.chips a:hover{border-color:var(--green);color:var(--greend)}
+.chips a span{color:var(--muted);font-weight:700}
+.filters{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin:0 0 6px}
+.filters label{font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);display:flex;align-items:center;gap:8px}
+.filters select{font:500 14px var(--f);letter-spacing:0;text-transform:none;padding:7px 10px;border:1.5px solid var(--grid);border-radius:10px;background:#fff;color:var(--text)}
+.cat{padding:clamp(26px,3.5vw,44px) 0 0}
+.cat .eyebrow{margin-bottom:6px}
+.tbl{width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed;background:#fff;border:1px solid var(--grid);border-radius:16px;overflow:hidden;box-shadow:0 4px 18px rgba(13,24,56,.06)}
+.tbl th{background:var(--navy);color:#fff;font-size:11px;letter-spacing:.1em;text-transform:uppercase;font-weight:700;text-align:left;padding:12px;border-right:1px solid rgba(255,255,255,.16)}
+.tbl td{padding:11px 12px;border-top:1px solid var(--grid);border-right:1px solid var(--grid);vertical-align:top;overflow-wrap:break-word;font-size:14px}
+.tbl tr>:last-child{border-right:0}
+.tbl tbody tr:nth-child(even) td{background:#F7F9FC}
+.tbl tbody tr.latest td{background:#F3F8EC}
+.tbl tbody tr.latest td:first-child{box-shadow:inset 5px 0 0 var(--green)}
+.tbl tbody tr.chg td{background:#FFF6E6}
+.tbl tbody tr.chg td:first-child{box-shadow:inset 5px 0 0 #D08A1E}
+.tbl .bill{font-weight:700;white-space:nowrap;color:var(--navy)}
+.tbl .small{display:block;color:var(--muted);font-size:12.5px;margin-top:4px}
+.tbl td.links a{display:block;margin-bottom:4px;font-weight:600}
+.pill{display:inline-block;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700;white-space:nowrap;border:1px solid;letter-spacing:.01em}
+.sev-High{background:#FDE3E1;color:#8C1D15;border-color:#F0A59E}
+.sev-Medium{background:#FFE9D0;color:#8A3B00;border-color:#F4B26B}
+.sev-Low{background:#F5F1D6;color:#5A4F14;border-color:#DCD39A}
+.st-live{background:#E3EAF8;color:#1F3266;border-color:#B3C3E6}
+.st-engrossed{background:#DDF1EE;color:#0F5148;border-color:#93D3C7}
+.st-passed{background:#ECE5FE;color:#43208F;border-color:#BBA8F2}
+.st-dead{background:#ECEEF1;color:#454C59;border-color:#C5CAD2}
+.topic{display:inline-block;font-size:11.5px;font-weight:700;letter-spacing:.03em;padding:2px 9px;border-radius:6px;background:#E8ECF6;color:var(--navy)}
+.mark{display:inline-block;font-size:10.5px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;padding:3px 8px;border-radius:6px;color:#fff;white-space:nowrap}
+.mark.new{background:var(--greend)}.mark.changed{background:#B26A00}
+.changes{color:#7A4A00;font-weight:600}
+details.fold{margin-top:clamp(26px,3.5vw,44px);border-top:1px solid var(--grid);padding-top:18px}
+details.fold>summary{cursor:pointer;list-style:none}
+details.fold>summary::-webkit-details-marker{display:none}
+details.fold>summary h2::after{content:"+";font-size:1.2em;color:var(--green);line-height:1;transition:transform .3s}
+details.fold[open]>summary h2::after{transform:rotate(45deg)}
+.hidden-list{margin:12px 0 0;padding-left:20px;font-size:14px;columns:2 420px;column-gap:40px}
+.hidden-list li{margin:4px 0;break-inside:avoid}
 .hidden-list .why{color:var(--muted)}
-.empty{background:#fff;border:1px dashed var(--line);border-radius:8px;padding:12px;color:var(--muted)}
-footer{border-top:1px solid var(--line);margin-top:30px;padding:14px 0 30px;color:var(--muted);font-size:13.5px}
+footer{background:var(--deep);color:rgba(255,255,255,.8);padding:34px 0 40px;margin-top:clamp(40px,5vw,70px);font-size:13.5px}
+footer .wrap{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;flex-wrap:wrap}
+footer img{height:40px;display:block;margin-bottom:10px}
+footer a{color:#B5D98A}
+@media (max-width:1100px){#top nav{display:none}.stats{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:820px){
- .wrap{padding:0 12px}
- header.top h1{font-size:22px}
- .glance{grid-template-columns:1fr}
- table,tbody,tr,td{display:block;width:auto}
- table{border:0;background:transparent}
- colgroup,thead{display:none}
- tbody tr,tbody tr:nth-child(even){background:#fff;border:1px solid var(--line);border-radius:8px;margin:0 0 10px;padding:8px 10px}
- tbody tr.today{background:#fff6d6}
- td{border:0;padding:3px 0;display:grid;grid-template-columns:88px minmax(0,1fr);gap:8px}
- td::before{content:attr(data-label);font-weight:600;color:var(--muted);font-size:12.5px;padding-top:1px}
- td.links a{display:inline;margin-right:12px}
- td[data-label="Could affect us"]{display:none}
+ #top .name{display:none}
+ .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .tbl,.tbl tbody,.tbl tr,.tbl td{display:block;width:auto}
+ .tbl{border:0;background:transparent;box-shadow:none;border-radius:0;overflow:visible}
+ .tbl colgroup,.tbl thead{display:none}
+ .tbl tbody tr{background:#fff;border:1px solid var(--grid);border-radius:14px;margin:0 0 12px;padding:10px 12px;box-shadow:0 4px 14px rgba(13,24,56,.06)}
+ .tbl tbody tr:nth-child(even) td,.tbl tbody tr td{background:transparent}
+ .tbl tbody tr.latest{background:#F3F8EC;border-left:5px solid var(--green)}
+ .tbl tbody tr.chg{background:#FFF6E6;border-left-color:#D08A1E}
+ .tbl tbody tr.latest td:first-child{box-shadow:none}
+ .tbl td{border:0;padding:4px 0;display:grid;grid-template-columns:92px minmax(0,1fr);gap:10px}
+ .tbl td::before{content:attr(data-label);font-weight:700;color:var(--muted);font-size:11px;letter-spacing:.08em;text-transform:uppercase;padding-top:2px}
+ .tbl td.links a{display:inline;margin-right:14px}
+ .tbl td.affect{display:none}
+ .tbl tr:not(.chg) td.changed{display:none}
 }
-@media print{.jump,.filters{display:none}details.cat>summary h2::after{display:none}}
+@media print{#top,.chips,.filters{display:none}.hero{background:var(--navy)}details.fold>summary h2::after{display:none}}
 """
 
 JS = """
@@ -396,15 +522,15 @@ JS = """
   var st=document.getElementById('f-state'), sv=document.getElementById('f-sev'),
       none=document.getElementById('no-match');
   function apply(){
-    var total=0;
+    var total=0, active=st.value||sv.value;
     document.querySelectorAll('.cat').forEach(function(sec){
       var n=0;
       sec.querySelectorAll('tbody tr').forEach(function(tr){
         var ok=(!st.value||tr.dataset.state===st.value)&&(!sv.value||tr.dataset.sev===sv.value);
         tr.hidden=!ok; if(ok) n++;
       });
-      sec.hidden=(n===0); var b=sec.querySelector('.badge'); if(b) b.textContent=n; total+=n;
-      if(sec.tagName==='DETAILS' && (st.value||sv.value) && n) sec.open=true;
+      sec.hidden=(n===0); var b=sec.querySelector('.count'); if(b) b.textContent=n; total+=n;
+      if(sec.tagName==='DETAILS' && active && n) sec.open=true;
     });
     none.hidden=total>0;
   }
@@ -423,110 +549,153 @@ def link(url, label):
     return f'<a href="{e(url)}" target="_blank" rel="noopener noreferrer">{e(label)}</a>'
 
 
-def row(rec, latest_run):
-    state = rec.get("state") or ""
-    status_date = nice_date(rec.get("last_action_date") or rec.get("status_date"))
+def status_html(rec):
+    when = nice_date(rec.get("last_action_date") or rec.get("status_date"))
     action = shorten(" ".join(str(rec.get("last_action") or "").split()), 9)
-    tag = ""
-    if rec.get("last_changed") == latest_run:
-        tag = '<span class="tag">{}</span>'.format(
-            "NEW in latest scan" if rec.get("reason") == "new" else "CHANGED in latest scan")
-    cells = [
-        ("State", e(STATE_NAMES.get(state, state))),
-        ("Bill", f'<span class="bill">{e(rec.get("bill_number") or "")}</span>{tag}'),
-        ("Severity", f'<span class="pill sev-{rec["_sev"]}">{rec["_sev"]}</span>'),
-        ("What it does", e(rec["_headline"])),
-        ("Could affect us", e(rec["_impact"])),
-        ("Status", f'<span class="pill {status_class(rec)}">{e(str(rec.get("status") or ""))}</span>'
-                   f'<span class="small">{e(status_date)}</span>'
-                   + (f'<span class="small">{e(action)}</span>' if action else "")),
-        ("Links", link(rec.get("url"), "Read the bill") + link(rec.get("state_link"), "State page")),
-    ]
-    tds = "".join('<td data-label="{}"{}><div>{}</div></td>'.format(
-        e(label), ' class="links"' if label == "Links" else "", content) for label, content in cells)
-    css = ' class="today"' if tag else ""
-    return f'<tr{css} data-state="{e(state)}" data-sev="{rec["_sev"]}">{tds}</tr>'
+    return (f'<span class="pill {status_class(rec)}">{e(str(rec.get("status") or ""))}</span>'
+            f'<span class="small">{e(when)}</span>'
+            + (f'<span class="small">{e(action)}</span>' if action else ""))
 
 
-def table(recs, latest_run):
-    head = ("<thead><tr><th>State</th><th>Bill</th><th>Severity</th><th>What it does</th>"
-            "<th>How it could affect Marrick</th><th>Status</th><th>Links</th></tr></thead>")
-    cols = "".join(f'<col class="c-{c}">' for c in
-                   ("state", "bill", "sev", "what", "affect", "status", "links"))
-    body = "".join(row(r, latest_run) for r in sorted(recs, key=bill_sort_key))
-    return f"<table><colgroup>{cols}</colgroup>{head}<tbody>{body}</tbody></table>"
+def mark_html(rec):
+    if not rec["_latest"]:
+        return ""
+    label = "New" if rec["_latest"] == "new" else "Changed"
+    return f'<span class="mark {rec["_latest"]}">{label}</span>'
 
 
-def build_html(store, latest):
-    latest_run = latest.get("run_date", "")
-    sections = {c[0]: [] for c in CATEGORIES}
-    sections["dead"] = []
-    hidden = []
-    for rec in store.values():
-        rec = dict(rec)
-        category, severity, hidden_reason = classify(rec)
-        impact = next(c[2] for c in CATEGORIES if c[0] == category)
-        rec.update(_cat=category, _sev=severity, _impact=impact, _headline=headline(rec))
-        if hidden_reason:
-            rec["_why"] = hidden_reason
-            hidden.append(rec)
-        elif rec.get("status_code") in STATUS_DEAD:
-            sections["dead"].append(rec)
-        else:
-            sections[category].append(rec)
+# Columns: (key, header, width %, function returning cell HTML)
+COLUMNS = {
+    "change": ("Change", 9, lambda r: mark_html(r)),
+    "state": ("State", 10, lambda r: e(state_name(r))),
+    "bill": ("Bill", 9, lambda r: f'<span class="bill">{e(r.get("bill_number") or "")}</span>'
+             + (f'<span class="small">{mark_html(r)}</span>' if r["_latest"] else "")),
+    "billonly": ("Bill", 9, lambda r: f'<span class="bill">{e(r.get("bill_number") or "")}</span>'),
+    "topic": ("Topic", 13, lambda r: f'<span class="topic">{e(CAT_TITLE[r["_cat"]])}</span>'),
+    "sev": ("Severity", 9, lambda r: f'<span class="pill sev-{r["_sev"]}">{r["_sev"]}</span>'),
+    "what": ("What it does", 25, lambda r: e(r["_headline"])),
+    "changed": ("What changed", 18, lambda r: f'<span class="changes">{e(changes_text(r))}</span>'
+                if r["_latest"] == "changed" else '<span class="small">New to the watch list</span>'),
+    "affect": ("How it could affect Marrick", 20, lambda r: e(r["_impact"])),
+    "status": ("Status", 13, status_html),
+    "links": ("Links", 11, lambda r: link(r.get("url"), "Read the bill")
+              + link(r.get("state_link"), "State page")),
+}
+CATEGORY_COLUMNS = ["state", "bill", "sev", "what", "affect", "status", "links"]
+LATEST_COLUMNS = ["change", "state", "billonly", "topic", "sev", "what", "changed", "links"]
 
-    shown = [r for recs in sections.values() for r in recs]
+
+def table(recs, columns, sort_key=bill_sort_key):
+    total = sum(COLUMNS[c][1] for c in columns)
+    cols = "".join(f'<col style="width:{COLUMNS[c][1] * 100 / total:.1f}%">' for c in columns)
+    head = "".join(f"<th>{e(COLUMNS[c][0])}</th>" for c in columns)
+    rows = []
+    for r in sorted(recs, key=sort_key):
+        cells = []
+        for c in columns:
+            label, _w, render = COLUMNS[c]
+            css = {"links": "links", "affect": "affect", "changed": "changed"}.get(c)
+            cells.append('<td data-label="{}"{}><div>{}</div></td>'.format(
+                e("Affects" if c == "affect" else label), f' class="{css}"' if css else "", render(r)))
+        css = {"new": ' class="latest"', "changed": ' class="latest chg"'}.get(r["_latest"], "")
+        rows.append(f'<tr{css} data-state="{e(r.get("state") or "")}" data-sev="{r["_sev"]}">'
+                    + "".join(cells) + "</tr>")
+    return (f'<table class="tbl"><colgroup>{cols}</colgroup><thead><tr>{head}</tr></thead>'
+            f'<tbody>{"".join(rows)}</tbody></table>')
+
+
+def build_html(prep, latest):
+    sections, hidden, shown = prep["sections"], prep["hidden"], prep["shown"]
+    latest_shown = [r for r in prep["latest"] if not r["_why"]]
+    latest_hidden = [r for r in prep["latest"] if r["_why"]]
+    n_new = sum(1 for r in latest_shown if r["_latest"] == "new")
+    n_chg = len(latest_shown) - n_new
     counts = {s: sum(1 for r in shown if r["_sev"] == s) for s in ("High", "Medium", "Low")}
     top = sorted((r for r in shown if r["_sev"] == "High"),
                  key=lambda r: (STATUS_RANK.get(r.get("status_code"), 0),
                                 r.get("last_action_date") or ""), reverse=True)[:TOP_N]
-
     order = [(c[0], c[1], c[2]) for c in CATEGORIES] + [
         ("dead", "For awareness: died this session",
          "Dead or vetoed bills on the top topics. Similar bills often come back next session.")]
+    run_date = nice_date(latest.get("run_date"))
+    logo_white = asset_data_uri("marrick-logo-white.png", "image/png")
+    font = asset_data_uri("montserrat.woff", "font/woff")
+    font_css = ('@font-face{font-family:"Montserrat";font-weight:100 900;font-style:normal;'
+                f'font-display:swap;src:url({font}) format("woff")}}') if font else ""
+    logo = (f'<img src="{logo_white}" alt="Marrick">' if logo_white
+            else '<strong style="color:#fff;font-size:20px">MARRICK</strong>')
 
-    out = []
-    out.append(f"""<!doctype html>
+    out = [f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Marrick Legislative Watch</title>
-<style>{CSS}</style></head><body>
-<header class="top"><div class="wrap">
-<h1>Marrick Legislative Watch</h1>
-<p>Updated {e(mountain_now())} &middot; {len(shown)} bills shown &middot;
-latest scan ({e(nice_date(latest_run))}): {len(latest.get("new_or_changed") or [])} new or changed</p>
-</div></header>
-<main class="wrap">
+<style>{font_css}{CSS}</style></head><body>
+<header id="top"><div class="wrap">{logo}<span class="name">Legislative Watch</span>
+<nav aria-label="Sections"><a href="#first">Look first</a><a href="#latest">New &amp; changed</a>
+<a href="#browse">By topic</a></nav></div></header>
+<section class="hero"><div class="wrap">
+<span class="eyebrow">Legislative watch &middot; updated {e(mountain_now())}</span>
+<h1>Bills that could affect Marrick</h1>
+<span class="rule"></span>
+<p class="sub">Every state legislature and Congress, scanned daily on LegiScan.
+Sorted by topic, then by state. New bills are highlighted green, changed bills amber.</p>
+<div class="stats">
+<a class="stat new" href="#latest"><b>{n_new}</b><span>New in latest scan</span></a>
+<a class="stat chg" href="#latest"><b>{n_chg}</b><span>Changed in latest scan</span></a>
+<a class="stat high" href="#first"><b>{counts["High"]}</b><span>High</span></a>
+<a class="stat med" href="#browse"><b>{counts["Medium"]}</b><span>Medium</span></a>
+<a class="stat low" href="#browse"><b>{counts["Low"]}</b><span>Low</span></a>
+<a class="stat" href="#browse"><b>{len(shown)}</b><span>Bills on the page</span></a>
+</div>
 <p class="note"><strong>Auto-generated from LegiScan keyword search. Not reviewed by a person.</strong>
-Descriptions come from bill titles, not full text. Categories and severity come from simple
-keyword rules, so always open the bill before acting on it.</p>
-<section class="glance" aria-label="At a glance">
-<div><h2>At a glance</h2><div class="counts">""")
-    for sev in ("High", "Medium", "Low"):
-        out.append(f'<div class="count {sev}"><b>{counts[sev]}</b>{sev}</div>')
-    out.append('</div></div><div class="first"><h2>Look at these first</h2>')
+Descriptions come from bill titles, not full text. Topics and severity come from simple keyword
+rules, so open the bill before acting on it.</p>
+</div></section>
+"""]
+
+    # Look at these first
+    out.append('<section class="sec" id="first"><div class="wrap">'
+               '<span class="eyebrow">Start here</span><h2>Look at these first</h2>'
+               '<p class="lead">The High-severity bills: top topics, still moving, or recently passed.</p>')
     if top:
-        out.append("<ol>")
-        for r in top:
-            url = safe_url(r.get("url"))
-            name = f'{e(STATE_NAMES.get(r.get("state"), r.get("state") or ""))} {e(r.get("bill_number") or "")}'
-            name = f'<a href="{e(url)}" target="_blank" rel="noopener noreferrer"><strong>{name}</strong></a>' \
-                if url else f"<strong>{name}</strong>"
-            out.append(f'<li>{name}: {e(r["_headline"])} '
-                       f'<span class="pill {status_class(r)}">{e(str(r.get("status") or ""))}</span></li>')
+        out.append('<ol class="firstlist">')
+        for i, r in enumerate(top, 1):
+            name = f"{state_name(r)} {r.get('bill_number') or ''}"
+            title = link(r.get("url"), name) or e(name)
+            out.append(f'<li class="fcard"><span class="big">{i}</span>{mark_html(r)}'
+                       f'<h3>{title}</h3><p>{e(r["_headline"])}</p><div class="row">'
+                       f'<span class="pill sev-High">High</span>'
+                       f'<span class="pill {status_class(r)}">{e(str(r.get("status") or ""))}</span>'
+                       f'<span class="topic">{e(CAT_TITLE[r["_cat"]])}</span></div></li>')
         out.append("</ol>")
     else:
-        out.append('<p class="none">No High-severity bills right now.</p>')
+        out.append('<p class="empty">No High-severity bills right now.</p>')
     out.append("</div></section>")
 
-    out.append('<nav class="jump" aria-label="Jump to a category">')
-    for number, (key, title, _impact) in enumerate(order, 1):
-        out.append(f'<a href="#cat-{key}">{number}. {e(title)} <span>({len(sections[key])})</span></a>')
-    if hidden:
-        out.append(f'<a href="#not-shown">Not shown <span>({len(hidden)})</span></a>')
-    out.append("</nav>")
+    # New & changed in the latest scan
+    out.append(f'<section class="sec mist" id="latest"><div class="wrap">'
+               f'<span class="eyebrow">Latest scan &middot; {e(run_date)}</span>'
+               f'<h2>New &amp; changed <span class="count">{len(latest_shown)}</span></h2>'
+               f'<p class="lead"><b>{n_new} new</b> and <b>{n_chg} changed</b> bills from the most '
+               f'recent scan. New rows are green and changed rows are amber, here and in the topic tables below.'
+               + (f" {len(latest_hidden)} more {plural(len(latest_hidden), 'match', 'matches')} "
+                  f"looked like noise and {plural(len(latest_hidden), 'is', 'are')} listed at the bottom."
+                  if latest_hidden else "") + "</p>")
+    out.append(table(latest_shown, LATEST_COLUMNS, latest_sort_key) if latest_shown
+               else '<p class="empty">Nothing new or changed in the latest scan.</p>')
+    out.append("</div></section>")
 
+    # Browse by topic
+    out.append('<section class="sec" id="browse" style="padding-bottom:0"><div class="wrap">'
+               '<span class="eyebrow">Browse</span><h2>All bills by topic</h2>'
+               '<p class="lead">Each topic is sorted by state (federal last).</p><nav class="chips" '
+               'aria-label="Jump to a topic">')
+    for number, (key, title, _impact) in enumerate(order, 1):
+        out.append(f'<a href="#cat-{key}">{number}. {e(title)} <span>{len(sections[key])}</span></a>')
+    if hidden:
+        out.append(f'<a href="#not-shown">Not shown <span>{len(hidden)}</span></a>')
+    out.append("</nav>")
     states = sorted({r.get("state") for r in shown if r.get("state")},
                     key=lambda s: (s == "US", STATE_NAMES.get(s, s)))
     out.append('<div class="filters" id="filters" hidden>'
@@ -538,37 +707,143 @@ keyword rules, so always open the bill before acting on it.</p>
 
     for number, (key, title, impact) in enumerate(order, 1):
         recs = sections[key]
-        heading = (f'<h2><span class="num">{number}</span>{e(title)} '
-                   f'<span class="badge">{len(recs)}</span></h2>')
-        body = table(recs, latest_run) if recs else '<p class="empty">Nothing here right now.</p>'
+        heading = f'<h2>{e(title)} <span class="count">{len(recs)}</span></h2>'
+        body = (table(recs, CATEGORY_COLUMNS) if recs
+                else '<p class="empty">Nothing here right now.</p>')
+        lead = f'<p class="lead"><b>Why it matters:</b> {e(impact)}</p>' if key != "dead" \
+            else f'<p class="lead">{e(impact)}</p>'
         if key == "dead":
-            out.append(f'<details class="cat" id="cat-{key}"><summary>{heading}</summary>'
-                       f'<p class="impact">{e(impact)}</p>{body}</details>')
+            out.append(f'<details class="cat fold" id="cat-{key}"><summary>'
+                       f'<span class="eyebrow">Topic {number} &middot; collapsed</span>{heading}</summary>'
+                       f'{lead}{body}</details>')
         else:
-            out.append(f'<section class="cat" id="cat-{key}">{heading}'
-                       f'<p class="impact">{e(impact)}</p>{body}</section>')
+            out.append(f'<section class="cat" id="cat-{key}"><span class="eyebrow">Topic {number}</span>'
+                       f'{heading}{lead}{body}</section>')
 
     if hidden:
-        out.append(f'<details id="not-shown"><summary><strong>Not shown above ({len(hidden)})</strong>: '
-                   'likely noise, died on a lower-priority topic, or no change in a long time. '
-                   'Listed so nothing disappears silently.</summary><ul class="hidden-list">')
+        out.append(f'<details class="fold" id="not-shown"><summary><span class="eyebrow">For the record'
+                   f'</span><h2>Not shown above <span class="count">{len(hidden)}</span></h2></summary>'
+                   '<p class="lead">Likely noise, died on a lower-priority topic, or no change in a '
+                   'long time. Listed so nothing disappears silently.</p><ul class="hidden-list">')
         for r in sorted(hidden, key=bill_sort_key):
-            name = f'{STATE_NAMES.get(r.get("state"), r.get("state") or "")} {r.get("bill_number") or ""}'
-            label = link(r.get("url"), name) or e(name)
-            out.append(f'<li>{label}: {e(shorten(str(r.get("title") or ""), 14))} '
+            name = f"{state_name(r)} {r.get('bill_number') or ''}"
+            out.append(f'<li>{link(r.get("url"), name) or e(name)}: '
+                       f'{e(shorten(str(r.get("title") or ""), 14))} '
                        f'<span class="why">({e(r["_why"])})</span></li>')
         out.append("</ul></details>")
 
-    out.append(f"""</main>
-<footer><div class="wrap">
-Bill data from <a href="https://legiscan.com" target="_blank" rel="noopener noreferrer">LegiScan</a>,
-licensed <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>.
-Generated automatically each day from public bill information. Not legal advice.
+    out.append(f"""</div></section>
+<footer><div class="wrap"><div>{logo}
+Generated automatically each day from public bill information. Not legal advice.</div>
+<div>Bill data from <a href="https://legiscan.com" target="_blank" rel="noopener noreferrer">LegiScan</a>,
+licensed <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>.</div>
 </div></footer>
 <script>{JS}</script>
 </body></html>
 """)
     return "".join(out)
+
+
+# ---------------------------------------------------------------------------
+# GitHub issue body (data/report.md) and the plain-text email
+# ---------------------------------------------------------------------------
+def md(text):
+    return str(text or "").replace("|", "\\|").replace("\n", " ")
+
+
+def plural(n, one, many):
+    return one if n == 1 else many
+
+
+def email_text(prep, latest):
+    """Plain text that survives any email client (no colors needed: emoji carry them)."""
+    items = [r for r in prep["latest"] if not r["_why"]]
+    new = [r for r in items if r["_latest"] == "new"]
+    changed = [r for r in items if r["_latest"] == "changed"]
+    noise = len(prep["latest"]) - len(items)
+    run = nice_date(latest.get("run_date"))
+    lines = [f"Subject: Legislative Watch: {len(new)} new, {len(changed)} changed ({run})", "",
+             "Hi all,", "",
+             f"Today's scan found {len(new)} new and {len(changed)} changed "
+             f"{plural(len(new) + len(changed), 'bill', 'bills')} that may affect Marrick.",
+             f"Full color-coded page: {PAGE_URL}", ""]
+    for marker, title, group in (("🆕", "NEW", new), ("🔄", "CHANGED", changed)):
+        if not group:
+            continue
+        lines += [f"{marker} {title} ({len(group)})", ""]
+        for r in group[:EMAIL_MAX_PER_GROUP]:
+            lines.append(f"{SEV_EMOJI[r['_sev']]} {r['_sev'].upper()} · {state_name(r)} "
+                         f"{r.get('bill_number')} · {CAT_TITLE[r['_cat']]}")
+            if title == "CHANGED":
+                lines.append(f"   What changed: {changes_text(r)}")
+            lines.append(f"   {r['_headline']}")
+            when = nice_date(r.get("last_action_date") or r.get("status_date"))
+            lines.append(f"   Status: {r.get('status')}" + (f", {when}" if when else ""))
+            if safe_url(r.get("url")):
+                lines.append(f"   Read it: {r.get('url')}")
+            lines.append("")
+        if len(group) > EMAIL_MAX_PER_GROUP:
+            lines += [f"   + {len(group) - EMAIL_MAX_PER_GROUP} more on the page.", ""]
+    if not items:
+        lines += ["Nothing relevant was new or changed today.", ""]
+    if noise:
+        lines += [f"({noise} other {plural(noise, 'match', 'matches')} looked like noise and "
+                  "{} left out. See the bottom of the page.)".format(
+                      plural(noise, "was", "were")), ""]
+    lines.append("Auto-generated from LegiScan keyword search; not reviewed by a person. "
+                 "Bill data from LegiScan (legiscan.com), CC BY 4.0.")
+    return "\n".join(lines)
+
+
+def build_report(prep, latest):
+    items = [r for r in prep["latest"] if not r["_why"]]
+    new = [r for r in items if r["_latest"] == "new"]
+    changed = [r for r in items if r["_latest"] == "changed"]
+    noise = [r for r in prep["latest"] if r["_why"]]
+    run = nice_date(latest.get("run_date"))
+    lines = [f"## Legislative Watch: {len(new)} new, {len(changed)} changed ({run})", "",
+             f"**[Open the full Legislative Watch page]({PAGE_URL})**: color-coded, sorted by topic "
+             "and state, with these bills highlighted.", ""]
+    if latest.get("deferred_to_next_run"):
+        lines += [f"_{latest['deferred_to_next_run']} more bills are waiting for the next run._", ""]
+
+    def bill_cell(r):
+        name = f"{state_name(r)} {r.get('bill_number') or ''}"
+        url = safe_url(r.get("url"))
+        return f"[**{md(name)}**]({url})" if url else f"**{md(name)}**"
+
+    for title, group in (("🆕 New bills", new), ("🔄 Changed bills", changed)):
+        if not group:
+            continue
+        lines += [f"### {title} ({len(group)})", ""]
+        if group is changed:
+            lines += ["| Severity | Bill | Topic | What changed | What it does |",
+                      "|---|---|---|---|---|"]
+        else:
+            lines += ["| Severity | Bill | Topic | What it does | Status |", "|---|---|---|---|---|"]
+        for r in group:
+            sev = f"{SEV_EMOJI[r['_sev']]} {r['_sev']}"
+            status = f"{r.get('status')}, {nice_date(r.get('last_action_date') or r.get('status_date'))}"
+            mid = (f"{md(changes_text(r))} | {md(r['_headline'])}" if group is changed
+                   else f"{md(r['_headline'])} | {md(status)}")
+            lines.append(f"| {sev} | {bill_cell(r)} | {md(CAT_TITLE[r['_cat']])} | {mid} |")
+        lines.append("")
+    if not items:
+        lines += ["Nothing relevant was new or changed in this scan.", ""]
+    if noise:
+        lines += [f"<details><summary>{len(noise)} more matched the search but "
+                  f"{plural(len(noise), 'looks', 'look')} like noise "
+                  "(click to see)</summary>", ""]
+        for r in sorted(noise, key=bill_sort_key):
+            lines.append(f"- {bill_cell(r)}: {md(shorten(str(r.get('title') or ''), 14))} "
+                         f"({md(r['_why'])})")
+        lines += ["", "</details>", ""]
+    lines += ["### Ready-to-send email text", "",
+              "Plain text, so it looks the same in any email app.", "", "```text",
+              email_text(prep, latest), "```", "",
+              "_Auto-generated from LegiScan keyword search. Not reviewed by a person._  ",
+              f"_{ATTRIBUTION}._"]
+    return "\n".join(lines)[:60000]  # GitHub issue bodies max out near 65,000 characters
 
 
 def main():
@@ -579,13 +854,19 @@ def main():
     latest = load_json(LATEST_FILE, {})
     merge(store, latest)
     forget_old(store)
-
     ALL_FILE.write_text(json.dumps({"attribution": ATTRIBUTION, "bills": store},
                                    indent=2, sort_keys=True))
+
+    prep = prepare(store, latest)
     DOCS.mkdir(exist_ok=True)
     (DOCS / ".nojekyll").touch()  # tell GitHub Pages to serve the file as is
-    PAGE_FILE.write_text(build_html(store, latest))
-    print(f"Page built: {len(store)} bills in store, written to {PAGE_FILE}")
+    PAGE_FILE.write_text(build_html(prep, latest))
+    # scan.py writes report.md only when something is new; we only improve it, never create it,
+    # so the issue still opens exactly when it did before.
+    if REPORT_FILE.exists():
+        REPORT_FILE.write_text(build_report(prep, latest))
+    print(f"Page built: {len(store)} bills in store, {len(prep['shown'])} on the page, "
+          f"{len(prep['latest'])} in the latest scan")
 
 
 if __name__ == "__main__":
