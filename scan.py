@@ -30,6 +30,7 @@ KEY = os.environ.get("LEGISCAN_API_KEY", "").strip()
 DATA = Path("data")
 STATE_FILE = DATA / "state.json"
 LATEST_FILE = DATA / "latest.json"
+REPORT_FILE = DATA / "report.md"
 
 # Only keep search hits at or above this relevance (0-100). Lower = more bills, more queries.
 MIN_RELEVANCE = float(os.environ.get("MIN_RELEVANCE", "60"))
@@ -51,11 +52,18 @@ QUERIES = [
     '"phantom damages"',
     '"medical lien" OR "provider lien" OR "hospital lien"',
     '"commercial financing" AND disclosure AND "medical"',
-    '"personal injury" AND "medical provider" AND referral',
 ]
 
 STATUS_TEXT = {0: "Prefiled", 1: "Introduced", 2: "Engrossed", 3: "Enrolled",
                4: "Passed", 5: "Vetoed", 6: "Failed/Dead"}
+
+# Words that make a bill look relevant to Marrick when they appear in its title/description.
+RELEVANT_TERMS = [
+    "letter of protection", "factoring", "litigation financing", "litigation funding",
+    "third-party litigation", "third party litigation", "medical expenses", "past medical",
+    "collateral source", "phantom", "medical lien", "provider lien", "tort", "damages",
+    "medical debt", "commercial financing",
+]
 
 queries_used = 0
 
@@ -144,6 +152,52 @@ def summarize_bill(bill, reason, found):
     }
 
 
+def is_dead(rec):
+    return rec.get("status_code") == 6
+
+
+def looks_relevant(rec):
+    text = f"{rec.get('title') or ''} {rec.get('description') or ''}".lower()
+    return any(term in text for term in RELEVANT_TERMS)
+
+
+def bill_line(rec):
+    desc = (rec.get("description") or rec.get("title") or "").strip()
+    if len(desc) > 280:
+        desc = desc[:277] + "..."
+    marker = "NEW" if rec["reason"] == "new" else "CHANGED"
+    return (f"- **{rec['state']} {rec['bill_number']}** [{marker}] ({rec['status']}, "
+            f"last action {rec.get('last_action_date')}: {rec.get('last_action')})\n"
+            f"  {rec.get('title')}\n"
+            f"  {desc}\n"
+            f"  {rec.get('session')} | LegiScan: {rec.get('url')} | State site: {rec.get('state_link')}")
+
+
+def build_report(reported, today, deferred_count):
+    active = [r for r in reported if not is_dead(r)]
+    sections = [
+        ("Active and likely relevant", [r for r in active if looks_relevant(r)]),
+        ("Active, keywords not in the summary (may be noise, check quickly)",
+         [r for r in active if not looks_relevant(r)]),
+        ("Dead or failed this session (for awareness, expect refiling)",
+         [r for r in reported if is_dead(r)]),
+    ]
+    lines = [f"LegiScan daily scan {today}: {len(reported)} new or changed bills "
+             f"({deferred_count} more waiting for the next run).", ""]
+    for title, items in sections:
+        if not items:
+            continue
+        items.sort(key=lambda r: r["relevance"], reverse=True)
+        lines.append(f"## {title} ({len(items)})")
+        lines.append("")
+        for rec in items:
+            lines.append(bill_line(rec))
+        lines.append("")
+    lines.append("Bill data from LegiScan (https://legiscan.com), CC BY 4.0.")
+    body = "\n".join(lines)
+    return body[:60000]  # GitHub issue bodies max out near 65,000 characters
+
+
 def main():
     if not KEY:
         sys.exit("LEGISCAN_API_KEY is not set")
@@ -218,6 +272,9 @@ def main():
         "deferred_to_next_run": len(deferred),
         "errors": errors,
     }
+    REPORT_FILE.unlink(missing_ok=True)
+    if reported:
+        REPORT_FILE.write_text(build_report(reported, today, len(deferred)))
     LATEST_FILE.write_text(json.dumps(latest, indent=2))
     STATE_FILE.write_text(json.dumps(state, indent=2, sort_keys=True))
     print(f"{today}: {len(found)} hits, {len(reported)} reported, "
