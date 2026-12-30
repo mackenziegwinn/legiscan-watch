@@ -406,7 +406,7 @@ CSS = """
 --f:"Montserrat","Helvetica Neue",Arial,sans-serif}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
-html{scroll-behavior:smooth;scroll-padding-top:80px}
+html{scroll-behavior:smooth;scroll-padding-top:136px}
 body{margin:0;font-family:var(--f);color:var(--text);background:#fff;-webkit-font-smoothing:antialiased;font-size:15px;line-height:1.5}
 a{color:var(--navy2)}
 .wrap{max-width:1380px;margin:0 auto;padding:0 clamp(14px,4vw,56px)}
@@ -453,9 +453,17 @@ h2{font-size:clamp(23px,2.7vw,36px);font-weight:600;line-height:1.15;letter-spac
 .chips a{font-weight:600;font-size:12px;letter-spacing:.08em;text-transform:uppercase;padding:9px 14px;border-radius:999px;border:1.5px solid var(--grid);background:#fff;color:var(--navy);text-decoration:none;transition:.2s}
 .chips a:hover{border-color:var(--green);color:var(--greend)}
 .chips a span{color:var(--muted);font-weight:700}
-.filters{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin:0 0 6px}
-.filters label{font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);display:flex;align-items:center;gap:8px}
-.filters select{font:500 14px var(--f);letter-spacing:0;text-transform:none;padding:7px 10px;border:1.5px solid var(--grid);border-radius:10px;background:#fff;color:var(--text)}
+.filterbar{position:sticky;top:66px;z-index:40;background:rgba(243,246,250,.97);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--grid);box-shadow:0 4px 14px rgba(13,24,56,.05)}
+.filterbar .wrap{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding-top:10px;padding-bottom:10px}
+.filterbar .ftitle{font-size:11px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:var(--greend)}
+.filterbar label{font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);display:flex;align-items:center;gap:8px}
+.filterbar select{font:600 14px var(--f);letter-spacing:0;text-transform:none;padding:8px 12px;border:1.5px solid var(--grid);border-radius:10px;background:#fff;color:var(--navy);min-width:170px;cursor:pointer}
+.filterbar select:focus{outline:2px solid var(--green);outline-offset:1px}
+.filterbar select.on{border-color:var(--green);background:var(--greensoft)}
+.fstatus{font-size:13.5px;color:var(--navy);font-weight:600}
+.fclear{font:700 11px var(--f);letter-spacing:.12em;text-transform:uppercase;padding:8px 14px;border-radius:999px;border:1.5px solid var(--navy);background:#fff;color:var(--navy);cursor:pointer}
+.fclear:hover{background:var(--navy);color:#fff}
+.filter-empty{margin-top:4px}
 .cat{padding:clamp(26px,3.5vw,44px) 0 0}
 .cat .eyebrow{margin-bottom:6px}
 .tbl{width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed;background:#fff;border:1px solid var(--grid);border-radius:16px;overflow:hidden;box-shadow:0 4px 18px rgba(13,24,56,.06)}
@@ -494,9 +502,12 @@ footer{background:var(--mist);border-top:1px solid var(--grid);color:var(--muted
 footer .wrap{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;flex-wrap:wrap}
 footer img{height:40px;display:block;margin-bottom:10px}
 footer a{color:var(--navy2)}
-@media (max-width:1100px){#top nav{display:none}.stats{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:1100px){#top nav{display:none}html{scroll-padding-top:136px}.stats{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:820px){
  #top .name{display:none}
+ .filterbar{position:static}
+ .filterbar select{min-width:0;flex:1}
+ .filterbar label{flex:1 1 140px}
  .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
  .tbl,.tbl tbody,.tbl tr,.tbl td{display:block;width:auto}
  .tbl{border:0;background:transparent;box-shadow:none;border-radius:0;overflow:visible}
@@ -512,28 +523,60 @@ footer a{color:var(--navy2)}
  .tbl td.affect{display:none}
  .tbl tr:not(.chg) td.changed{display:none}
 }
-@media print{#top,.chips,.filters{display:none}.hero{background:var(--navy)}details.fold>summary h2::after{display:none}}
+@media print{#top,.chips,.filterbar{display:none}.hero{background:var(--navy)}details.fold>summary h2::after{display:none}}
 """
 
 JS = """
 (function(){
-  var box=document.getElementById('filters'); if(!box) return; box.hidden=false;
-  var st=document.getElementById('f-state'), sv=document.getElementById('f-sev'),
-      none=document.getElementById('no-match');
+  var bar=document.getElementById('filters'); if(!bar) return; bar.hidden=false;
+  function $(id){return document.getElementById(id);}
+  var st=$('f-state'), sv=$('f-sev'), status=$('f-status'), clr=$('f-clear');
+  function ok(el, stateOnly){return (!st.value||el.dataset.state===st.value)&&(stateOnly||!sv.value||el.dataset.sev===sv.value);}
+  function show(el, yes){ if(el) el.hidden=!yes; }
   function apply(){
-    var total=0, active=st.value||sv.value;
-    document.querySelectorAll('.cat').forEach(function(sec){
-      var n=0;
+    var active=!!(st.value||sv.value), sev={High:0,Medium:0,Low:0}, total=0, nNew=0, nChg=0;
+    var nc=0; document.querySelectorAll('#first .fcard').forEach(function(c){var y=ok(c);c.hidden=!y;if(y)nc++;});
+    show($('first-none'), active && nc===0);
+    document.querySelectorAll('[data-fsec]').forEach(function(sec){
+      var n=0, isLatest=sec.id==='latest';
       sec.querySelectorAll('tbody tr').forEach(function(tr){
-        var ok=(!st.value||tr.dataset.state===st.value)&&(!sv.value||tr.dataset.sev===sv.value);
-        tr.hidden=!ok; if(ok) n++;
+        var y=ok(tr); tr.hidden=!y; if(!y) return; n++;
+        if(isLatest){ if(tr.classList.contains('chg')) nChg++; else nNew++; }
+        else { sev[tr.dataset.sev]++; total++; }
       });
-      sec.hidden=(n===0); var b=sec.querySelector('.count'); if(b) b.textContent=n; total+=n;
+      var b=sec.querySelector('.count'); if(b) b.textContent=n;
+      var chip=document.querySelector('.chips a[href="#'+sec.id+'"]');
+      if(chip){ chip.querySelector('span').textContent=n; chip.hidden=active && n===0; }
+      if(isLatest){
+        show(sec.querySelector('.filter-empty'), active && n===0);
+        var tbl=sec.querySelector('.tbl'); if(tbl) tbl.hidden=active && n===0;
+      } else sec.hidden=active && n===0;
       if(sec.tagName==='DETAILS' && active && n) sec.open=true;
     });
-    none.hidden=total>0;
+    var nh=0; document.querySelectorAll('#not-shown li').forEach(function(li){var y=ok(li,true);li.hidden=!y;if(y)nh++;});
+    var hb=document.querySelector('#not-shown .count'); if(hb) hb.textContent=nh;
+    show($('not-shown'), !(active && nh===0));
+    var nchip=document.querySelector('.chips a[href="#not-shown"]');
+    if(nchip){ nchip.querySelector('span').textContent=nh; nchip.hidden=active && nh===0; }
+    var set=function(id,v){var el=$(id); if(el) el.textContent=v;};
+    set('s-new',nNew); set('s-chg',nChg); set('s-High',sev.High); set('s-Medium',sev.Medium);
+    set('s-Low',sev.Low); set('s-all',total);
+    st.classList.toggle('on',!!st.value); sv.classList.toggle('on',!!sv.value);
+    clr.hidden=!active;
+    if(active){
+      var where=st.value? ' in '+st.options[st.selectedIndex].dataset.name : '';
+      var lvl=sv.value? ' · '+sv.value+' concern' : '';
+      status.textContent='Showing '+total+' bill'+(total===1?'':'s')+where+lvl;
+    } else status.textContent='';
+    var q=new URLSearchParams(); if(st.value) q.set('state',st.value); if(sv.value) q.set('level',sv.value);
+    var qs=q.toString(); history.replaceState(null,'',location.pathname+(qs?'?'+qs:'')+location.hash);
   }
   st.addEventListener('change',apply); sv.addEventListener('change',apply);
+  clr.addEventListener('click',function(){st.value='';sv.value='';apply();});
+  var params=new URLSearchParams(location.search);
+  if(params.get('state')) st.value=params.get('state');
+  if(params.get('level')) sv.value=params.get('level');
+  apply();
   function openTarget(){var t=location.hash&&document.getElementById(location.hash.slice(1));
     if(t&&t.tagName==='DETAILS') t.open=true;}
   window.addEventListener('hashchange',openTarget); openTarget();
@@ -640,18 +683,33 @@ def build_html(prep, latest):
 <p class="sub">Every state legislature and Congress, scanned daily on LegiScan.
 Sorted by topic, then by state. New bills are highlighted green, changed bills amber.</p>
 <div class="stats">
-<a class="stat new" href="#latest"><b>{n_new}</b><span>New in latest scan</span></a>
-<a class="stat chg" href="#latest"><b>{n_chg}</b><span>Changed in latest scan</span></a>
-<a class="stat high" href="#first"><b>{counts["High"]}</b><span>High</span></a>
-<a class="stat med" href="#browse"><b>{counts["Medium"]}</b><span>Medium</span></a>
-<a class="stat low" href="#browse"><b>{counts["Low"]}</b><span>Low</span></a>
-<a class="stat" href="#browse"><b>{len(shown)}</b><span>Bills on the page</span></a>
+<a class="stat new" href="#latest"><b id="s-new">{n_new}</b><span>New in latest scan</span></a>
+<a class="stat chg" href="#latest"><b id="s-chg">{n_chg}</b><span>Changed in latest scan</span></a>
+<a class="stat high" href="#first"><b id="s-High">{counts["High"]}</b><span>High</span></a>
+<a class="stat med" href="#browse"><b id="s-Medium">{counts["Medium"]}</b><span>Medium</span></a>
+<a class="stat low" href="#browse"><b id="s-Low">{counts["Low"]}</b><span>Low</span></a>
+<a class="stat" href="#browse"><b id="s-all">{len(shown)}</b><span>Bills on the page</span></a>
 </div>
 <p class="note"><strong>Auto-generated from LegiScan keyword search. Not reviewed by a person.</strong>
 Descriptions come from bill titles, not full text. Topics and severity come from simple keyword
 rules, so open the bill before acting on it.</p>
 </div></section>
 """]
+
+    states = sorted({r.get("state") for r in shown if r.get("state")},
+                    key=lambda s: (s == "US", STATE_NAMES.get(s, s)))
+    per_state = {s: sum(1 for r in shown if r.get("state") == s) for s in states}
+    out.append('<div class="filterbar" id="filters" hidden><div class="wrap">'
+               '<span class="ftitle">Filter</span>'
+               '<label>State <select id="f-state"><option value="" data-name="all states">'
+               'All states</option>')
+    out.extend(f'<option value="{e(s)}" data-name="{e(STATE_NAMES.get(s, s))}">'
+               f'{e(STATE_NAMES.get(s, s))} ({per_state[s]})</option>' for s in states)
+    out.append('</select></label><label>Concern <select id="f-sev"><option value="">All levels</option>'
+               '<option>High</option><option>Medium</option><option>Low</option></select></label>'
+               '<span class="fstatus" id="f-status" aria-live="polite"></span>'
+               '<button type="button" class="fclear" id="f-clear" hidden>Clear filters</button>'
+               '</div></div>')
 
     # Look at these first
     out.append('<section class="sec" id="first"><div class="wrap">'
@@ -662,18 +720,20 @@ rules, so open the bill before acting on it.</p>
         for i, r in enumerate(top, 1):
             name = f"{state_name(r)} {r.get('bill_number') or ''}"
             title = link(r.get("url"), name) or e(name)
-            out.append(f'<li class="fcard"><span class="big">{i}</span>{mark_html(r)}'
+            out.append(f'<li class="fcard" data-state="{e(r.get("state") or "")}" data-sev="High"><span class="big">{i}</span>{mark_html(r)}'
                        f'<h3>{title}</h3><p>{e(r["_headline"])}</p><div class="row">'
                        f'<span class="pill sev-High">High</span>'
                        f'<span class="pill {status_class(r)}">{e(str(r.get("status") or ""))}</span>'
                        f'<span class="topic">{e(CAT_TITLE[r["_cat"]])}</span></div></li>')
         out.append("</ol>")
+        out.append('<p class="empty filter-empty" id="first-none" hidden>'
+                   'No High-concern bills match this filter.</p>')
     else:
         out.append('<p class="empty">No High-severity bills right now.</p>')
     out.append("</div></section>")
 
     # New & changed in the latest scan
-    out.append(f'<section class="sec mist" id="latest"><div class="wrap">'
+    out.append(f'<section class="sec mist" id="latest" data-fsec><div class="wrap">'
                f'<span class="eyebrow">Latest scan &middot; {e(run_date)}</span>'
                f'<h2>New &amp; changed <span class="count">{len(latest_shown)}</span></h2>'
                f'<p class="lead"><b>{n_new} new</b> and <b>{n_chg} changed</b> bills from the most '
@@ -683,6 +743,7 @@ rules, so open the bill before acting on it.</p>
                   if latest_hidden else "") + "</p>")
     out.append(table(latest_shown, LATEST_COLUMNS, latest_sort_key) if latest_shown
                else '<p class="empty">Nothing new or changed in the latest scan.</p>')
+    out.append('<p class="empty filter-empty" hidden>No new or changed bills match this filter.</p>')
     out.append("</div></section>")
 
     # Browse by topic
@@ -695,14 +756,6 @@ rules, so open the bill before acting on it.</p>
     if hidden:
         out.append(f'<a href="#not-shown">Not shown <span>{len(hidden)}</span></a>')
     out.append("</nav>")
-    states = sorted({r.get("state") for r in shown if r.get("state")},
-                    key=lambda s: (s == "US", STATE_NAMES.get(s, s)))
-    out.append('<div class="filters" id="filters" hidden>'
-               '<label>State <select id="f-state"><option value="">All states</option>')
-    out.extend(f'<option value="{e(s)}">{e(STATE_NAMES.get(s, s))}</option>' for s in states)
-    out.append('</select></label><label>Severity <select id="f-sev"><option value="">All</option>'
-               '<option>High</option><option>Medium</option><option>Low</option></select></label></div>'
-               '<p class="empty" id="no-match" hidden>No bills match these filters.</p>')
 
     for number, (key, title, impact) in enumerate(order, 1):
         recs = sections[key]
@@ -712,11 +765,11 @@ rules, so open the bill before acting on it.</p>
         lead = f'<p class="lead"><b>Why it matters:</b> {e(impact)}</p>' if key != "dead" \
             else f'<p class="lead">{e(impact)}</p>'
         if key == "dead":
-            out.append(f'<details class="cat fold" id="cat-{key}"><summary>'
+            out.append(f'<details class="cat fold" id="cat-{key}" data-fsec><summary>'
                        f'<span class="eyebrow">Topic {number} &middot; collapsed</span>{heading}</summary>'
                        f'{lead}{body}</details>')
         else:
-            out.append(f'<section class="cat" id="cat-{key}"><span class="eyebrow">Topic {number}</span>'
+            out.append(f'<section class="cat" id="cat-{key}" data-fsec><span class="eyebrow">Topic {number}</span>'
                        f'{heading}{lead}{body}</section>')
 
     if hidden:
@@ -726,7 +779,7 @@ rules, so open the bill before acting on it.</p>
                    'long time. Listed so nothing disappears silently.</p><ul class="hidden-list">')
         for r in sorted(hidden, key=bill_sort_key):
             name = f"{state_name(r)} {r.get('bill_number') or ''}"
-            out.append(f'<li>{link(r.get("url"), name) or e(name)}: '
+            out.append(f'<li data-state="{e(r.get("state") or "")}">{link(r.get("url"), name) or e(name)}: '
                        f'{e(shorten(str(r.get("title") or ""), 14))} '
                        f'<span class="why">({e(r["_why"])})</span></li>')
         out.append("</ul></details>")
