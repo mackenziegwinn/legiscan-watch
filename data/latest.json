@@ -1,250 +1,26 @@
 {
   "run_date": "2026-12-30",
   "attribution": "Bill data from LegiScan (https://legiscan.com), CC BY 4.0",
-  "queries_used_this_run": 69,
+  "queries_used_this_run": 13,
   "search_hits_above_threshold": 124,
   "new_or_changed": [],
   "deferred_to_next_run": 0,
   "introduced_dates": [
     {
-      "bill_id": "2060971",
-      "introduced_date": "2025-12-23"
+      "bill_id": "2166265",
+      "introduced_date": "2026-12-04"
     },
     {
-      "bill_id": "2065245",
-      "introduced_date": "2026-01-05"
+      "bill_id": "2166371",
+      "introduced_date": "2026-12-04"
     },
     {
-      "bill_id": "2065327",
-      "introduced_date": "2026-01-05"
+      "bill_id": "2167325",
+      "introduced_date": "2026-12-10"
     },
     {
-      "bill_id": "2065773",
-      "introduced_date": "2026-01-06"
-    },
-    {
-      "bill_id": "2067036",
-      "introduced_date": "2026-01-07"
-    },
-    {
-      "bill_id": "2067445",
-      "introduced_date": "2026-01-07"
-    },
-    {
-      "bill_id": "2067462",
-      "introduced_date": "2026-01-07"
-    },
-    {
-      "bill_id": "2068343",
-      "introduced_date": "2026-01-08"
-    },
-    {
-      "bill_id": "2069476",
-      "introduced_date": "2026-01-09"
-    },
-    {
-      "bill_id": "2070009",
-      "introduced_date": "2026-01-09"
-    },
-    {
-      "bill_id": "2070058",
-      "introduced_date": "2026-01-09"
-    },
-    {
-      "bill_id": "2070090",
-      "introduced_date": "2026-01-09"
-    },
-    {
-      "bill_id": "2071056",
-      "introduced_date": "2026-01-13"
-    },
-    {
-      "bill_id": "2074626",
-      "introduced_date": "2026-01-13"
-    },
-    {
-      "bill_id": "2075447",
-      "introduced_date": "2026-01-13"
-    },
-    {
-      "bill_id": "2078547",
-      "introduced_date": "2026-01-14"
-    },
-    {
-      "bill_id": "2081400",
-      "introduced_date": "2026-02-02"
-    },
-    {
-      "bill_id": "2082048",
-      "introduced_date": "2026-02-02"
-    },
-    {
-      "bill_id": "2085759",
-      "introduced_date": "2026-01-19"
-    },
-    {
-      "bill_id": "2090165",
-      "introduced_date": "2026-01-22"
-    },
-    {
-      "bill_id": "2091515",
-      "introduced_date": "2026-01-19"
-    },
-    {
-      "bill_id": "2091661",
-      "introduced_date": "2026-01-23"
-    },
-    {
-      "bill_id": "2091844",
-      "introduced_date": "2026-01-19"
-    },
-    {
-      "bill_id": "2092013",
-      "introduced_date": "2026-01-23"
-    },
-    {
-      "bill_id": "2095648",
-      "introduced_date": "2026-01-28"
-    },
-    {
-      "bill_id": "2095784",
-      "introduced_date": "2026-01-13"
-    },
-    {
-      "bill_id": "2098086",
-      "introduced_date": "2026-01-13"
-    },
-    {
-      "bill_id": "2103581",
-      "introduced_date": "2026-02-02"
-    },
-    {
-      "bill_id": "2108985",
-      "introduced_date": "2026-02-05"
-    },
-    {
-      "bill_id": "2111184",
-      "introduced_date": "2026-02-06"
-    },
-    {
-      "bill_id": "2112638",
-      "introduced_date": "2026-02-06"
-    },
-    {
-      "bill_id": "2113029",
-      "introduced_date": "2026-02-10"
-    },
-    {
-      "bill_id": "2114797",
-      "introduced_date": "2026-02-12"
-    },
-    {
-      "bill_id": "2114916",
-      "introduced_date": "2026-02-11"
-    },
-    {
-      "bill_id": "2115162",
-      "introduced_date": "2026-02-12"
-    },
-    {
-      "bill_id": "2115231",
-      "introduced_date": "2026-02-12"
-    },
-    {
-      "bill_id": "2115243",
-      "introduced_date": "2026-02-12"
-    },
-    {
-      "bill_id": "2117563",
-      "introduced_date": "2026-02-16"
-    },
-    {
-      "bill_id": "2118119",
-      "introduced_date": "2026-02-17"
-    },
-    {
-      "bill_id": "2118226",
-      "introduced_date": "2026-02-17"
-    },
-    {
-      "bill_id": "2121120",
-      "introduced_date": "2026-02-20"
-    },
-    {
-      "bill_id": "2122159",
-      "introduced_date": "2026-02-23"
-    },
-    {
-      "bill_id": "2122506",
-      "introduced_date": "2026-02-23"
-    },
-    {
-      "bill_id": "2129233",
-      "introduced_date": "2026-03-04"
-    },
-    {
-      "bill_id": "2133612",
-      "introduced_date": "2026-03-16"
-    },
-    {
-      "bill_id": "2136263",
-      "introduced_date": "2026-03-19"
-    },
-    {
-      "bill_id": "2137554",
-      "introduced_date": "2026-03-24"
-    },
-    {
-      "bill_id": "2138056",
-      "introduced_date": "2026-03-25"
-    },
-    {
-      "bill_id": "2138604",
-      "introduced_date": "2026-03-26"
-    },
-    {
-      "bill_id": "2141094",
-      "introduced_date": "2026-04-03"
-    },
-    {
-      "bill_id": "2141096",
-      "introduced_date": "2026-04-03"
-    },
-    {
-      "bill_id": "2145668",
-      "introduced_date": "2026-04-23"
-    },
-    {
-      "bill_id": "2146073",
-      "introduced_date": "2026-04-28"
-    },
-    {
-      "bill_id": "2149710",
-      "introduced_date": "2026-05-13"
-    },
-    {
-      "bill_id": "2150053",
-      "introduced_date": "2026-05-14"
-    },
-    {
-      "bill_id": "2157773",
-      "introduced_date": "2026-09-01"
-    },
-    {
-      "bill_id": "2157831",
-      "introduced_date": "2026-09-08"
-    },
-    {
-      "bill_id": "2159050",
-      "introduced_date": "2026-09-24"
-    },
-    {
-      "bill_id": "2160894",
-      "introduced_date": "2026-08-07"
-    },
-    {
-      "bill_id": "2165214",
-      "introduced_date": "2026-12-01"
+      "bill_id": "2168221",
+      "introduced_date": "2026-12-10"
     }
   ],
   "errors": []
