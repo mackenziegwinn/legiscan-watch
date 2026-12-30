@@ -3058,5 +3058,14 @@
       "title": "South Carolina Legal Consumer Protection Act",
       "url": "https://legiscan.com/SC/bill/H3632/2027"
     }
+  },
+  "latest_batch": {
+    "bills": {
+      "2115162": "new",
+      "2138604": "new",
+      "2141094": "new",
+      "2168221": "new"
+    },
+    "run_date": "2026-12-30"
   }
 }

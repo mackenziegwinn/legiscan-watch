@@ -46,7 +46,7 @@ STALE_DAYS = 90         # Hide a bill (unless High) if the scan has seen no chan
 FORGET_DAYS = 400       # Remove a bill from data/bills_all.json after this long with no change
 MAX_WORDS = 25          # Longest "What it does" text before it gets cut
 TOP_N = 6               # How many bills go in "Look at these first"
-DEFAULT_RANGE = "90"     # Date filter the page opens with: "7", "30", "90", "year" or "all"
+DEFAULT_RANGE = "all"    # Date filter the page opens with: "7", "30", "90", "year" or "all"
 DATE_RANGES = [("7", "Last 7 days"), ("30", "Last 30 days"), ("90", "Last 90 days"),
                ("year", "This year"), ("all", "All dates")]
 STATUS_ORDER = ["Prefiled", "Introduced", "Engrossed", "Enrolled", "Passed", "Vetoed", "Failed/Dead"]
@@ -361,9 +361,28 @@ CAT_TITLE = {c[0]: c[1] for c in CATEGORIES}
 CAT_ORDER = {c[0]: i for i, c in enumerate(CATEGORIES)}
 
 
+def scan_marks(latest):
+    """{bill_id: "new" | "changed"} for the bills in one latest.json."""
+    return {str(r.get("bill_id")): r.get("reason") or "new" for r in latest.get("new_or_changed") or []}
+
+
+def update_batch(batch, latest):
+    """The "latest changes" shown on the page: the most recent scan that found something.
+    A scan that finds nothing leaves it alone, so new bills stay highlighted until a later
+    scan has something to replace them with. Two scans on the same date are combined."""
+    marks = scan_marks(latest)
+    if not marks:
+        return
+    run = latest.get("run_date") or TODAY.isoformat()
+    if batch.get("run_date") != run:
+        batch.clear()
+        batch.update(run_date=run, bills={})
+    batch["bills"].update(marks)
+
+
 def prepare(store, latest):
     """Classify every stored bill. Returns a dict of lists used by the page and the issue."""
-    latest_ids = {str(r.get("bill_id")) for r in latest.get("new_or_changed") or []}
+    marks = latest  # {bill_id: "new" | "changed"}
     sections = {c[0]: [] for c in CATEGORIES}
     sections["dead"] = []
     hidden, in_latest = [], []
@@ -373,7 +392,7 @@ def prepare(store, latest):
         rec.update(_cat=category, _sev=severity, _headline=headline(rec),
                    _impact=next(c[2] for c in CATEGORIES if c[0] == category),
                    _why=hidden_reason,
-                   _latest=(rec.get("reason") or "new") if bill_id in latest_ids else "")
+                   _latest=marks.get(bill_id, ""))
         if rec["_latest"]:
             in_latest.append(rec)
         if hidden_reason:
@@ -582,7 +601,7 @@ JS = """
       if(opts.stateOnly) return true;
       if(sel.sev.length && sel.sev.indexOf(el.dataset.sev)<0) return false;
       if(sel.status.length && sel.status.indexOf(el.dataset.status)<0) return false;
-      if(cut && !opts.noDate){ var d=field.value==='intro'?el.dataset.intro:el.dataset.last; if(!d||d<cut) return false; }
+      if(cut && !opts.noDate && el.dataset.fresh!=='1'){ var d=field.value==='intro'?el.dataset.intro:el.dataset.last; if(!d||d<cut) return false; }
       return true;
     }
     var sev={High:0,Medium:0,Low:0}, shown=0, total=0, nNew=0, nChg=0;
@@ -711,7 +730,8 @@ def filter_attrs(rec):
     return (f'data-state="{e(rec.get("state") or "")}" data-sev="{rec["_sev"]}" '
             f'data-status="{e(str(rec.get("status") or ""))}" '
             f'data-intro="{e(str(rec.get("introduced_date") or "")[:10])}" '
-            f'data-last="{e(str(rec.get("last_action_date") or rec.get("status_date") or "")[:10])}"')
+            f'data-last="{e(str(rec.get("last_action_date") or rec.get("status_date") or "")[:10])}"'
+            + (' data-fresh="1"' if rec.get("_latest") else ""))
 
 
 def table(recs, columns, sort_key=bill_sort_key):
@@ -761,7 +781,7 @@ def filter_bar(shown):
             '<option value="intro">Introduced</option></select>'
             f'<select id="f-range" aria-label="Date range">{ranges}</select></div>'
             '<span class="fstatus" id="f-status" aria-live="polite"></span>'
-            '<button type="button" class="fclear" id="f-clear">Show everything</button>'
+            '<button type="button" class="fclear" id="f-clear">Clear filters</button>'
             '</div></div>')
 
 
@@ -802,8 +822,8 @@ def build_html(prep, latest):
 <p class="sub">Every state legislature and Congress, scanned daily on LegiScan.
 Sorted by topic, then by state. New bills are highlighted green, changed bills amber.</p>
 <div class="stats">
-<a class="stat new" href="#latest"><b id="s-new">{n_new}</b><span>New in latest scan</span></a>
-<a class="stat chg" href="#latest"><b id="s-chg">{n_chg}</b><span>Changed in latest scan</span></a>
+<a class="stat new" href="#latest"><b id="s-new">{n_new}</b><span>New, found {e(run_date) or "latest scan"}</span></a>
+<a class="stat chg" href="#latest"><b id="s-chg">{n_chg}</b><span>Changed, found {e(run_date) or "latest scan"}</span></a>
 <a class="stat high" href="#first"><b id="s-High">{counts["High"]}</b><span>High</span></a>
 <a class="stat med" href="#browse"><b id="s-Medium">{counts["Medium"]}</b><span>Medium</span></a>
 <a class="stat low" href="#browse"><b id="s-Low">{counts["Low"]}</b><span>Low</span></a>
@@ -833,17 +853,18 @@ rules, so open the bill before acting on it.</p>
                        f'<span class="topic">{e(CAT_TITLE[r["_cat"]])}</span></div></li>')
         out.append("</ol>")
         out.append('<p class="empty filter-empty" id="first-none" hidden>'
-                   'No High-concern bills match these filters. Try a wider date range.</p>')
+                   'No High-concern bills match these filters.</p>')
     else:
         out.append('<p class="empty">No High-severity bills right now.</p>')
     out.append("</div></section>")
 
     # New & changed in the latest scan
     out.append(f'<section class="sec mist" id="latest" data-fsec><div class="wrap">'
-               f'<span class="eyebrow">Latest scan &middot; {e(run_date)}</span>'
+               f'<span class="eyebrow">Latest changes &middot; found {e(run_date)}</span>'
                f'<h2>New &amp; changed <span class="count">{len(latest_shown)}</span></h2>'
-               f'<p class="lead"><b>{n_new} new</b> and <b>{n_chg} changed</b> bills from the most '
-               f'recent scan. New rows are green and changed rows are amber, here and in the topic tables below. This list ignores the date filter, so nothing from the latest scan is hidden by date.'
+               f'<p class="lead"><b>{n_new} new</b> and <b>{n_chg} changed</b> bills found on {e(run_date)}. '
+               f'They stay highlighted until a later scan finds something new. New rows are green and '
+               f'changed rows are amber, here and in the topic tables below, and date filters never hide them.'
                + (f" {len(latest_hidden)} more {plural(len(latest_hidden), 'match', 'matches')} "
                   f"looked like noise and {plural(len(latest_hidden), 'is', 'are')} listed at the bottom."
                   if latest_hidden else "") + "</p>")
@@ -855,7 +876,7 @@ rules, so open the bill before acting on it.</p>
     # Browse by topic
     out.append('<section class="sec" id="browse" style="padding-bottom:0"><div class="wrap">'
                '<span class="eyebrow">Browse</span><h2>All bills by topic</h2>'
-               '<p class="lead">Each topic is sorted by state (federal last), and within each state the newest last action comes first. The page opens showing bills with a last action in the past 90 days: use the Date filter, or Show everything, to see older ones.</p><nav class="chips" '
+               '<p class="lead">Each topic is sorted by state (federal last), and within each state the newest last action comes first. Highlighted new and changed bills always stay visible, whatever date range you pick.</p><nav class="chips" '
                'aria-label="Jump to a topic">')
     for number, (key, title, _impact) in enumerate(order, 1):
         out.append(f'<a href="#cat-{key}">{number}. {e(title)} <span>{len(sections[key])}</span></a>')
@@ -991,25 +1012,30 @@ def build_report(prep, latest):
 def main():
     store_doc = load_json(ALL_FILE, {"bills": {}})
     store = store_doc.get("bills", {})
+    batch = store_doc.get("latest_batch") or {"run_date": "", "bills": {}}
     for extra in sys.argv[1:]:
-        merge(store, load_json(Path(extra), {}))
+        older = load_json(Path(extra), {})
+        merge(store, older)
+        update_batch(batch, older)
     latest = load_json(LATEST_FILE, {})
     merge(store, latest)
     merge_introduced(store, latest)
+    update_batch(batch, latest)
     forget_old(store)
-    ALL_FILE.write_text(json.dumps({"attribution": ATTRIBUTION, "bills": store},
-                                   indent=2, sort_keys=True))
+    ALL_FILE.write_text(json.dumps({"attribution": ATTRIBUTION, "latest_batch": batch,
+                                    "bills": store}, indent=2, sort_keys=True))
 
-    prep = prepare(store, latest)
+    # The page highlights the latest changes (kept until a scan finds something new).
+    prep = prepare(store, batch.get("bills", {}))
     DOCS.mkdir(exist_ok=True)
     (DOCS / ".nojekyll").touch()  # tell GitHub Pages to serve the file as is
-    PAGE_FILE.write_text(build_html(prep, latest))
+    PAGE_FILE.write_text(build_html(prep, {"run_date": batch.get("run_date")}))
     # scan.py writes report.md only when something is new; we only improve it, never create it,
-    # so the issue still opens exactly when it did before.
+    # so the issue still opens exactly when it did before. The issue covers this scan only.
     if REPORT_FILE.exists():
-        REPORT_FILE.write_text(build_report(prep, latest))
+        REPORT_FILE.write_text(build_report(prepare(store, scan_marks(latest)), latest))
     print(f"Page built: {len(store)} bills in store, {len(prep['shown'])} on the page, "
-          f"{len(prep['latest'])} in the latest scan")
+          f"{len(prep['latest'])} highlighted from {batch.get('run_date') or 'no scan yet'}")
 
 
 if __name__ == "__main__":
