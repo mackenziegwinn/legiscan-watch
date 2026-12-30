@@ -6,13 +6,15 @@ Runs once a day (via GitHub Actions). It:
   1. Runs a handful of full-text searches across ALL states (getSearchRaw).
   2. Compares each bill's change_hash to what it saw last time (data/state.json).
   3. Fetches full detail (getBill) only for bills that are new or changed.
-  4. Writes data/latest.json (what is new/changed today) and data/state.json.
+  4. Uses any getBill calls left over (out of MAX_DETAIL_CALLS) to look up the
+     introduced date of bills already in data/bills_all.json that do not have one yet.
+  5. Writes data/latest.json (what is new/changed today) and data/state.json.
 
 Uses only the Python standard library. The API key comes from the
 LEGISCAN_API_KEY environment variable (a GitHub secret). Never put it in a file.
 
 Query budget (free key = 10,000/month): ~10 searches + up to MAX_DETAIL_CALLS
-getBill calls per day, so roughly 2,100/month at the defaults.
+getBill calls per day, so at most about 2,100/month at the defaults.
 Bill data from LegiScan is licensed CC BY 4.0: credit LegiScan when you use it.
 """
 import datetime
@@ -31,6 +33,7 @@ DATA = Path("data")
 STATE_FILE = DATA / "state.json"
 LATEST_FILE = DATA / "latest.json"
 REPORT_FILE = DATA / "report.md"
+ALL_FILE = DATA / "bills_all.json"  # running list kept by build_page.py
 
 # Only keep search hits at or above this relevance (0-100). Lower = more bills, more queries.
 MIN_RELEVANCE = float(os.environ.get("MIN_RELEVANCE", "60"))
@@ -129,6 +132,7 @@ def load_state():
 def summarize_bill(bill, reason, found):
     history = bill.get("history") or []
     last = max(history, key=lambda h: h.get("date", ""), default={})
+    dates = [h["date"] for h in history if h.get("date")]
     session = bill.get("session") or {}
     status = bill.get("status")
     return {
@@ -140,6 +144,7 @@ def summarize_bill(bill, reason, found):
         "status_code": status,
         "status": STATUS_TEXT.get(status, str(status)),
         "status_date": bill.get("status_date"),
+        "introduced_date": min(dates) if dates else None,  # earliest action in the bill's history
         "last_action_date": last.get("date"),
         "last_action": last.get("action"),
         "session": session.get("session_name"),
@@ -262,6 +267,26 @@ def main():
             "last_reported": today,
         }
 
+    # 3b. Spare getBill calls: fill in introduced dates for bills already on the page.
+    # These are not reported as new or changed; build_page.py just adds the date.
+    introduced = []
+    spare = MAX_DETAIL_CALLS - len(to_fetch)
+    if spare > 0 and ALL_FILE.exists():
+        try:
+            stored = json.loads(ALL_FILE.read_text()).get("bills", {})
+        except ValueError:
+            stored = {}
+        fetched = {bill_id for bill_id, _ in to_fetch}
+        missing = [b for b, rec in stored.items() if "introduced_date" not in rec and b not in fetched]
+        for bill_id in missing[:spare]:
+            try:
+                bill = call("getBill", id=bill_id).get("bill", {})
+            except Exception as exc:  # noqa: BLE001
+                errors.append(f"getBill {bill_id} (introduced date): {scrub(exc)}")
+                continue
+            dates = [h["date"] for h in bill.get("history") or [] if h.get("date")]
+            introduced.append({"bill_id": bill_id, "introduced_date": min(dates) if dates else None})
+
     # 4. Write results (always, so the repo gets a commit every day)
     latest = {
         "run_date": today,
@@ -270,6 +295,7 @@ def main():
         "search_hits_above_threshold": len(found),
         "new_or_changed": reported,
         "deferred_to_next_run": len(deferred),
+        "introduced_dates": introduced,
         "errors": errors,
     }
     REPORT_FILE.unlink(missing_ok=True)

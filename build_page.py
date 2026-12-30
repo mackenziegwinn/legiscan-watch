@@ -46,6 +46,10 @@ STALE_DAYS = 90         # Hide a bill (unless High) if the scan has seen no chan
 FORGET_DAYS = 400       # Remove a bill from data/bills_all.json after this long with no change
 MAX_WORDS = 25          # Longest "What it does" text before it gets cut
 TOP_N = 6               # How many bills go in "Look at these first"
+DEFAULT_RANGE = "90"     # Date filter the page opens with: "7", "30", "90", "year" or "all"
+DATE_RANGES = [("7", "Last 7 days"), ("30", "Last 30 days"), ("90", "Last 90 days"),
+               ("year", "This year"), ("all", "All dates")]
+STATUS_ORDER = ["Prefiled", "Introduced", "Engrossed", "Enrolled", "Passed", "Vetoed", "Failed/Dead"]
 
 # Categories in page order: (key, heading, how it could affect the business,
 #   words in the search query that point here, words in the title/description that point here)
@@ -159,6 +163,8 @@ def merge(store, latest):
             new["changes"] = ["Updated on LegiScan (earlier details were not saved)"]
         else:
             new["changes"] = []
+        if old and not new.get("introduced_date") and old.get("introduced_date"):
+            new["introduced_date"] = old["introduced_date"]
         new["first_seen"] = old.get("first_seen", run) if old else run
         new["last_changed"] = run
         store[bill_id] = new
@@ -175,6 +181,14 @@ def describe_changes(old, new):
     if (old.get("title"), old.get("description")) != (new.get("title"), new.get("description")):
         out.append("Title or summary reworded")
     return out or ["Details updated on LegiScan (text, votes or sponsors)"]
+
+
+def merge_introduced(store, latest):
+    """Add introduced dates that scan.py looked up with spare calls (not a change)."""
+    for item in latest.get("introduced_dates") or []:
+        rec = store.get(str(item.get("bill_id")))
+        if rec is not None and not rec.get("introduced_date"):
+            rec["introduced_date"] = item.get("introduced_date") or ""  # "" = looked up, none found
 
 
 def forget_old(store):
@@ -311,7 +325,9 @@ def bill_sort_key(rec):
     name = STATE_NAMES.get(state, state)
     number = rec.get("bill_number") or ""
     parts = [int(p) if p.isdigit() else p for p in re.split(r"(\d+)", number)]
-    return (federal, name, [(isinstance(p, int), p) for p in parts])
+    last = parse_date(rec.get("last_action_date") or rec.get("status_date"))
+    newest_first = -last.toordinal() if last else 0
+    return (federal, name, newest_first, [(isinstance(p, int), p) for p in parts])
 
 
 def status_class(rec):
@@ -456,10 +472,24 @@ h2{font-size:clamp(23px,2.7vw,36px);font-weight:600;line-height:1.15;letter-spac
 .filterbar{position:sticky;top:66px;z-index:40;background:rgba(243,246,250,.97);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--grid);box-shadow:0 4px 14px rgba(13,24,56,.05)}
 .filterbar .wrap{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding-top:10px;padding-bottom:10px}
 .filterbar .ftitle{font-size:11px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:var(--greend)}
-.filterbar label{font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);display:flex;align-items:center;gap:8px}
-.filterbar select{font:600 14px var(--f);letter-spacing:0;text-transform:none;padding:8px 12px;border:1.5px solid var(--grid);border-radius:10px;background:#fff;color:var(--navy);min-width:170px;cursor:pointer}
-.filterbar select:focus{outline:2px solid var(--green);outline-offset:1px}
+.ml{font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+details.ms{position:relative}
+details.ms>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;padding:7px 12px;border:1.5px solid var(--grid);border-radius:10px;background:#fff;white-space:nowrap}
+details.ms>summary::-webkit-details-marker{display:none}
+details.ms>summary::after{content:"";width:7px;height:7px;border-right:2px solid var(--navy);border-bottom:2px solid var(--navy);transform:rotate(45deg) translateY(-2px);margin-left:2px}
+details.ms>summary b{font-size:14px;font-weight:600;color:var(--navy)}
+details.ms.on>summary{border-color:var(--green);background:var(--greensoft)}
+details.ms .menu{position:absolute;top:calc(100% + 6px);left:0;z-index:70;background:#fff;border:1px solid var(--grid);border-radius:12px;box-shadow:0 16px 40px rgba(13,24,56,.18);padding:6px;min-width:230px;max-height:340px;overflow:auto}
+details.ms .menu label{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:8px;cursor:pointer;font-size:14px;color:var(--text)}
+details.ms .menu label:hover{background:var(--mist)}
+details.ms .menu input{width:16px;height:16px;accent-color:var(--green)}
+details.ms .menu span{flex:1}
+details.ms .menu i{font-style:normal;font-size:12px;font-weight:700;color:var(--muted)}
+.fdate{display:flex;align-items:center;gap:8px}
+.filterbar select{font:600 14px var(--f);padding:8px 10px;border:1.5px solid var(--grid);border-radius:10px;background:#fff;color:var(--navy);cursor:pointer}
 .filterbar select.on{border-color:var(--green);background:var(--greensoft)}
+.filterbar select:focus,details.ms>summary:focus-visible{outline:2px solid var(--green);outline-offset:1px}
+.date{font-weight:600;color:var(--navy)}
 .fstatus{font-size:13.5px;color:var(--navy);font-weight:600}
 .fclear{font:700 11px var(--f);letter-spacing:.12em;text-transform:uppercase;padding:8px 14px;border-radius:999px;border:1.5px solid var(--navy);background:#fff;color:var(--navy);cursor:pointer}
 .fclear:hover{background:var(--navy);color:#fff}
@@ -505,9 +535,11 @@ footer a{color:var(--navy2)}
 @media (max-width:1100px){#top nav{display:none}html{scroll-padding-top:136px}.stats{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:820px){
  #top .name{display:none}
- .filterbar{position:static}
- .filterbar select{min-width:0;flex:1}
- .filterbar label{flex:1 1 140px}
+ .filterbar{position:relative}
+ details.ms{flex:1 1 140px}
+ details.ms .menu{min-width:220px;max-width:88vw}
+ .fdate{flex:1 1 100%}
+ .fdate select{flex:1;min-width:0}
  .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
  .tbl,.tbl tbody,.tbl tr,.tbl td{display:block;width:auto}
  .tbl{border:0;background:transparent;box-shadow:none;border-radius:0;overflow:visible}
@@ -530,52 +562,92 @@ JS = """
 (function(){
   var bar=document.getElementById('filters'); if(!bar) return; bar.hidden=false;
   function $(id){return document.getElementById(id);}
-  var st=$('f-state'), sv=$('f-sev'), status=$('f-status'), clr=$('f-clear');
-  function ok(el, stateOnly){return (!st.value||el.dataset.state===st.value)&&(stateOnly||!sv.value||el.dataset.sev===sv.value);}
-  function show(el, yes){ if(el) el.hidden=!yes; }
+  function all(q,root){return Array.prototype.slice.call((root||document).querySelectorAll(q));}
+  var field=$('f-dfield'), range=$('f-range'), status=$('f-status'), clr=$('f-clear');
+  var DEFAULT_RANGE='""" + DEFAULT_RANGE + """';
+  var groups={}; all('details.ms').forEach(function(d){groups[d.dataset.key]=d;});
+  function picked(key){return all('input:checked',groups[key]).map(function(i){return i.value;});}
+  function iso(d){return d.toISOString().slice(0,10);}
+  function cutoff(){
+    var r=range.value, now=new Date();
+    if(r==='all') return '';
+    if(r==='year') return now.getFullYear()+'-01-01';
+    return iso(new Date(now.getTime()-parseInt(r,10)*864e5));
+  }
   function apply(){
-    var active=!!(st.value||sv.value), sev={High:0,Medium:0,Low:0}, total=0, nNew=0, nChg=0;
-    var nc=0; document.querySelectorAll('#first .fcard').forEach(function(c){var y=ok(c);c.hidden=!y;if(y)nc++;});
-    show($('first-none'), active && nc===0);
-    document.querySelectorAll('[data-fsec]').forEach(function(sec){
+    var sel={status:picked('status'), state:picked('state'), sev:picked('sev')}, cut=cutoff();
+    function ok(el, opts){
+      opts=opts||{};
+      if(sel.state.length && sel.state.indexOf(el.dataset.state)<0) return false;
+      if(opts.stateOnly) return true;
+      if(sel.sev.length && sel.sev.indexOf(el.dataset.sev)<0) return false;
+      if(sel.status.length && sel.status.indexOf(el.dataset.status)<0) return false;
+      if(cut && !opts.noDate){ var d=field.value==='intro'?el.dataset.intro:el.dataset.last; if(!d||d<cut) return false; }
+      return true;
+    }
+    var sev={High:0,Medium:0,Low:0}, shown=0, total=0, nNew=0, nChg=0;
+    var nc=0; all('#first .fcard').forEach(function(c){var y=ok(c);c.hidden=!y;if(y)nc++;});
+    var fn=$('first-none'); if(fn) fn.hidden=nc>0;
+    all('[data-fsec]').forEach(function(sec){
       var n=0, isLatest=sec.id==='latest';
-      sec.querySelectorAll('tbody tr').forEach(function(tr){
-        var y=ok(tr); tr.hidden=!y; if(!y) return; n++;
+      all('tbody tr',sec).forEach(function(tr){
+        if(!isLatest) total++;
+        var y=ok(tr,{noDate:isLatest}); tr.hidden=!y; if(!y) return; n++;
         if(isLatest){ if(tr.classList.contains('chg')) nChg++; else nNew++; }
-        else { sev[tr.dataset.sev]++; total++; }
+        else { sev[tr.dataset.sev]++; shown++; }
       });
       var b=sec.querySelector('.count'); if(b) b.textContent=n;
       var chip=document.querySelector('.chips a[href="#'+sec.id+'"]');
-      if(chip){ chip.querySelector('span').textContent=n; chip.hidden=active && n===0; }
+      if(chip){ chip.querySelector('span').textContent=n; chip.hidden=n===0; }
       if(isLatest){
-        show(sec.querySelector('.filter-empty'), active && n===0);
-        var tbl=sec.querySelector('.tbl'); if(tbl) tbl.hidden=active && n===0;
-      } else sec.hidden=active && n===0;
-      if(sec.tagName==='DETAILS' && active && n) sec.open=true;
+        var em=sec.querySelector('.filter-empty'); if(em) em.hidden=n>0;
+        var tbl=sec.querySelector('.tbl'); if(tbl) tbl.hidden=n===0;
+      } else sec.hidden=n===0;
+      if(sec.tagName==='DETAILS' && n && (sel.state.length||sel.status.length)) sec.open=true;
     });
-    var nh=0; document.querySelectorAll('#not-shown li').forEach(function(li){var y=ok(li,true);li.hidden=!y;if(y)nh++;});
+    var nh=0; all('#not-shown li').forEach(function(li){var y=ok(li,{stateOnly:true});li.hidden=!y;if(y)nh++;});
     var hb=document.querySelector('#not-shown .count'); if(hb) hb.textContent=nh;
-    show($('not-shown'), !(active && nh===0));
+    var ns=$('not-shown'); if(ns) ns.hidden=nh===0;
     var nchip=document.querySelector('.chips a[href="#not-shown"]');
-    if(nchip){ nchip.querySelector('span').textContent=nh; nchip.hidden=active && nh===0; }
+    if(nchip){ nchip.querySelector('span').textContent=nh; nchip.hidden=nh===0; }
     var set=function(id,v){var el=$(id); if(el) el.textContent=v;};
     set('s-new',nNew); set('s-chg',nChg); set('s-High',sev.High); set('s-Medium',sev.Medium);
-    set('s-Low',sev.Low); set('s-all',total);
-    st.classList.toggle('on',!!st.value); sv.classList.toggle('on',!!sv.value);
-    clr.hidden=!active;
-    if(active){
-      var where=st.value? ' in '+st.options[st.selectedIndex].dataset.name : '';
-      var lvl=sv.value? ' · '+sv.value+' concern' : '';
-      status.textContent='Showing '+total+' bill'+(total===1?'':'s')+where+lvl;
-    } else status.textContent='';
-    var q=new URLSearchParams(); if(st.value) q.set('state',st.value); if(sv.value) q.set('level',sv.value);
+    set('s-Low',sev.Low); set('s-all',shown);
+    Object.keys(groups).forEach(function(k){
+      var p=all('input:checked',groups[k]), sum=groups[k].querySelector('[data-sum]');
+      sum.textContent=p.length===0?'All':p.length===1?p[0].dataset.name:p.length+' selected';
+      groups[k].classList.toggle('on',p.length>0);
+    });
+    range.classList.toggle('on',range.value!=='all');
+    var narrowed=sel.status.length||sel.state.length||sel.sev.length||range.value!=='all';
+    clr.hidden=!narrowed;
+    var when=range.value==='all'?'':' · '+(field.value==='intro'?'introduced':'last action')+
+      (range.value==='year'?' this year':' in the '+range.options[range.selectedIndex].text.toLowerCase());
+    status.textContent='Showing '+shown+' of '+total+' bills'+when;
+    var q=new URLSearchParams();
+    ['status','state','sev'].forEach(function(k){ if(sel[k].length) q.set(k,sel[k].join(',')); });
+    if(field.value!=='last') q.set('date',field.value);
+    if(range.value!==DEFAULT_RANGE) q.set('range',range.value);
     var qs=q.toString(); history.replaceState(null,'',location.pathname+(qs?'?'+qs:'')+location.hash);
   }
-  st.addEventListener('change',apply); sv.addEventListener('change',apply);
-  clr.addEventListener('click',function(){st.value='';sv.value='';apply();});
+  all('details.ms input').forEach(function(i){i.addEventListener('change',apply);});
+  field.addEventListener('change',apply); range.addEventListener('change',apply);
+  clr.addEventListener('click',function(){
+    all('details.ms input').forEach(function(i){i.checked=false;}); field.value='last'; range.value='all'; apply();
+  });
+  document.addEventListener('click',function(ev){
+    all('details.ms[open]').forEach(function(d){ if(!d.contains(ev.target)) d.open=false; });
+  });
+  all('details.ms').forEach(function(d){d.addEventListener('toggle',function(){
+    if(d.open) all('details.ms[open]').forEach(function(o){ if(o!==d) o.open=false; });
+  });});
   var params=new URLSearchParams(location.search);
-  if(params.get('state')) st.value=params.get('state');
-  if(params.get('level')) sv.value=params.get('level');
+  ['status','state','sev'].forEach(function(k){
+    var v=(params.get(k)||'').split(',');
+    all('input',groups[k]).forEach(function(i){ i.checked=v.indexOf(i.value)>=0; });
+  });
+  if(params.get('date')==='intro') field.value='intro';
+  if(params.get('range')) range.value=params.get('range');
   apply();
   function openTarget(){var t=location.hash&&document.getElementById(location.hash.slice(1));
     if(t&&t.tagName==='DETAILS') t.open=true;}
@@ -615,16 +687,31 @@ COLUMNS = {
     "billonly": ("Bill", 9, lambda r: f'<span class="bill">{e(r.get("bill_number") or "")}</span>'),
     "topic": ("Topic", 13, lambda r: f'<span class="topic">{e(CAT_TITLE[r["_cat"]])}</span>'),
     "sev": ("Severity", 9, lambda r: f'<span class="pill sev-{r["_sev"]}">{r["_sev"]}</span>'),
-    "what": ("What it does", 25, lambda r: e(r["_headline"])),
+    "what": ("What it does", 22, lambda r: e(r["_headline"])),
     "changed": ("What changed", 18, lambda r: f'<span class="changes">{e(changes_text(r))}</span>'
                 if r["_latest"] == "changed" else '<span class="small">New to the watch list</span>'),
-    "affect": ("How it could affect Marrick", 20, lambda r: e(r["_impact"])),
-    "status": ("Status", 13, status_html),
-    "links": ("Links", 11, lambda r: link(r.get("url"), "Read the bill")
+    "affect": ("How it could affect Marrick", 13, lambda r: e(r["_impact"])),
+    "status": ("Status", 9, lambda r: f'<span class="pill {status_class(r)}">'
+               f'{e(str(r.get("status") or ""))}</span>'),
+    "intro": ("Introduced", 9, lambda r: e(nice_date(r.get("introduced_date")))
+              or '<span class="small">–</span>'),
+    "last": ("Last action", 12, lambda r: '<b class="date">{}</b>'.format(
+        e(nice_date(r.get("last_action_date") or r.get("status_date"))))
+        + ('<span class="small">{}</span>'.format(
+            e(shorten(" ".join(str(r.get("last_action") or "").split()), 9)))
+           if r.get("last_action") else "")),
+    "links": ("Links", 10, lambda r: link(r.get("url"), "Read the bill")
               + link(r.get("state_link"), "State page")),
 }
-CATEGORY_COLUMNS = ["state", "bill", "sev", "what", "affect", "status", "links"]
-LATEST_COLUMNS = ["change", "state", "billonly", "topic", "sev", "what", "changed", "links"]
+CATEGORY_COLUMNS = ["state", "bill", "sev", "what", "affect", "status", "intro", "last", "links"]
+LATEST_COLUMNS = ["change", "state", "billonly", "topic", "sev", "what", "changed", "last", "links"]
+
+
+def filter_attrs(rec):
+    return (f'data-state="{e(rec.get("state") or "")}" data-sev="{rec["_sev"]}" '
+            f'data-status="{e(str(rec.get("status") or ""))}" '
+            f'data-intro="{e(str(rec.get("introduced_date") or "")[:10])}" '
+            f'data-last="{e(str(rec.get("last_action_date") or rec.get("status_date") or "")[:10])}"')
 
 
 def table(recs, columns, sort_key=bill_sort_key):
@@ -640,10 +727,42 @@ def table(recs, columns, sort_key=bill_sort_key):
             cells.append('<td data-label="{}"{}><div>{}</div></td>'.format(
                 e("Affects" if c == "affect" else label), f' class="{css}"' if css else "", render(r)))
         css = {"new": ' class="latest"', "changed": ' class="latest chg"'}.get(r["_latest"], "")
-        rows.append(f'<tr{css} data-state="{e(r.get("state") or "")}" data-sev="{r["_sev"]}">'
+        rows.append(f'<tr{css} {filter_attrs(r)}>'
                     + "".join(cells) + "</tr>")
     return (f'<table class="tbl"><colgroup>{cols}</colgroup><thead><tr>{head}</tr></thead>'
             f'<tbody>{"".join(rows)}</tbody></table>')
+
+
+def multi_select(key, label, options):
+    """A dropdown of checkboxes. options: list of (value, text, count)."""
+    items = "".join(f'<label><input type="checkbox" value="{e(v)}" data-name="{e(t)}"> '
+                    f'<span>{e(t)}</span><i>{n}</i></label>' for v, t, n in options)
+    return (f'<details class="ms" data-key="{key}"><summary><span class="ml">{e(label)}</span>'
+            f'<b data-sum>All</b></summary><div class="menu">{items}</div></details>')
+
+
+def filter_bar(shown):
+    states = sorted({r.get("state") for r in shown if r.get("state")},
+                    key=lambda s: (s == "US", STATE_NAMES.get(s, s)))
+    count = lambda field, value: sum(1 for r in shown if (r.get(field) if field != "_sev"
+                                                          else r["_sev"]) == value)
+    statuses = [s for s in STATUS_ORDER if count("status", s)]
+    ranges = "".join(f'<option value="{v}"{" selected" if v == DEFAULT_RANGE else ""}>{t}</option>'
+                     for v, t in DATE_RANGES)
+    return ('<div class="filterbar" id="filters" hidden><div class="wrap">'
+            '<span class="ftitle">Filter</span>'
+            + multi_select("status", "Status", [(s, s, count("status", s)) for s in statuses])
+            + multi_select("state", "State", [(s, STATE_NAMES.get(s, s), count("state", s))
+                                               for s in states])
+            + multi_select("sev", "Concern", [(v, v, count("_sev", v))
+                                               for v in ("High", "Medium", "Low")])
+            + '<div class="fdate"><span class="ml">Date</span>'
+            '<select id="f-dfield" aria-label="Which date"><option value="last">Last action</option>'
+            '<option value="intro">Introduced</option></select>'
+            f'<select id="f-range" aria-label="Date range">{ranges}</select></div>'
+            '<span class="fstatus" id="f-status" aria-live="polite"></span>'
+            '<button type="button" class="fclear" id="f-clear">Show everything</button>'
+            '</div></div>')
 
 
 def build_html(prep, latest):
@@ -696,20 +815,7 @@ rules, so open the bill before acting on it.</p>
 </div></section>
 """]
 
-    states = sorted({r.get("state") for r in shown if r.get("state")},
-                    key=lambda s: (s == "US", STATE_NAMES.get(s, s)))
-    per_state = {s: sum(1 for r in shown if r.get("state") == s) for s in states}
-    out.append('<div class="filterbar" id="filters" hidden><div class="wrap">'
-               '<span class="ftitle">Filter</span>'
-               '<label>State <select id="f-state"><option value="" data-name="all states">'
-               'All states</option>')
-    out.extend(f'<option value="{e(s)}" data-name="{e(STATE_NAMES.get(s, s))}">'
-               f'{e(STATE_NAMES.get(s, s))} ({per_state[s]})</option>' for s in states)
-    out.append('</select></label><label>Concern <select id="f-sev"><option value="">All levels</option>'
-               '<option>High</option><option>Medium</option><option>Low</option></select></label>'
-               '<span class="fstatus" id="f-status" aria-live="polite"></span>'
-               '<button type="button" class="fclear" id="f-clear" hidden>Clear filters</button>'
-               '</div></div>')
+    out.append(filter_bar(shown))
 
     # Look at these first
     out.append('<section class="sec" id="first"><div class="wrap">'
@@ -720,14 +826,14 @@ rules, so open the bill before acting on it.</p>
         for i, r in enumerate(top, 1):
             name = f"{state_name(r)} {r.get('bill_number') or ''}"
             title = link(r.get("url"), name) or e(name)
-            out.append(f'<li class="fcard" data-state="{e(r.get("state") or "")}" data-sev="High"><span class="big">{i}</span>{mark_html(r)}'
+            out.append(f'<li class="fcard" {filter_attrs(r)}><span class="big">{i}</span>{mark_html(r)}'
                        f'<h3>{title}</h3><p>{e(r["_headline"])}</p><div class="row">'
                        f'<span class="pill sev-High">High</span>'
                        f'<span class="pill {status_class(r)}">{e(str(r.get("status") or ""))}</span>'
                        f'<span class="topic">{e(CAT_TITLE[r["_cat"]])}</span></div></li>')
         out.append("</ol>")
         out.append('<p class="empty filter-empty" id="first-none" hidden>'
-                   'No High-concern bills match this filter.</p>')
+                   'No High-concern bills match these filters. Try a wider date range.</p>')
     else:
         out.append('<p class="empty">No High-severity bills right now.</p>')
     out.append("</div></section>")
@@ -737,19 +843,19 @@ rules, so open the bill before acting on it.</p>
                f'<span class="eyebrow">Latest scan &middot; {e(run_date)}</span>'
                f'<h2>New &amp; changed <span class="count">{len(latest_shown)}</span></h2>'
                f'<p class="lead"><b>{n_new} new</b> and <b>{n_chg} changed</b> bills from the most '
-               f'recent scan. New rows are green and changed rows are amber, here and in the topic tables below.'
+               f'recent scan. New rows are green and changed rows are amber, here and in the topic tables below. This list ignores the date filter, so nothing from the latest scan is hidden by date.'
                + (f" {len(latest_hidden)} more {plural(len(latest_hidden), 'match', 'matches')} "
                   f"looked like noise and {plural(len(latest_hidden), 'is', 'are')} listed at the bottom."
                   if latest_hidden else "") + "</p>")
     out.append(table(latest_shown, LATEST_COLUMNS, latest_sort_key) if latest_shown
                else '<p class="empty">Nothing new or changed in the latest scan.</p>')
-    out.append('<p class="empty filter-empty" hidden>No new or changed bills match this filter.</p>')
+    out.append('<p class="empty filter-empty" hidden>No new or changed bills match these filters.</p>')
     out.append("</div></section>")
 
     # Browse by topic
     out.append('<section class="sec" id="browse" style="padding-bottom:0"><div class="wrap">'
                '<span class="eyebrow">Browse</span><h2>All bills by topic</h2>'
-               '<p class="lead">Each topic is sorted by state (federal last).</p><nav class="chips" '
+               '<p class="lead">Each topic is sorted by state (federal last), and within each state the newest last action comes first. The page opens showing bills with a last action in the past 90 days: use the Date filter, or Show everything, to see older ones.</p><nav class="chips" '
                'aria-label="Jump to a topic">')
     for number, (key, title, _impact) in enumerate(order, 1):
         out.append(f'<a href="#cat-{key}">{number}. {e(title)} <span>{len(sections[key])}</span></a>')
@@ -889,6 +995,7 @@ def main():
         merge(store, load_json(Path(extra), {}))
     latest = load_json(LATEST_FILE, {})
     merge(store, latest)
+    merge_introduced(store, latest)
     forget_old(store)
     ALL_FILE.write_text(json.dumps({"attribution": ATTRIBUTION, "bills": store},
                                    indent=2, sort_keys=True))
