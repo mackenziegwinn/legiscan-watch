@@ -2,7 +2,7 @@ name: LegiScan daily scan
 
 on:
   schedule:
-    - cron: "30 22 * * *"   # 22:30 UTC every day (3:30 pm Mountain)
+    - cron: "0 13 * * *"    # 13:00 UTC every day: 6:00 am Mountain in winter, 7:00 am in summer
   workflow_dispatch:         # lets you run it by hand from the Actions tab
 
 permissions:

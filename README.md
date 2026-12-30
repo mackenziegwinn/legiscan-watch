@@ -2,7 +2,7 @@
 
 A daily LegiScan bill watcher for Marrick.
 
-- **`scan.py`** searches LegiScan every day (GitHub Actions, 3:30 pm Mountain) and saves what is new or changed in `data/`. A GitHub issue opens when something new turns up.
+- **`scan.py`** searches LegiScan every day (GitHub Actions, about 6:00 am Mountain; 7:00 am during daylight saving time) and saves what is new or changed in `data/`. A GitHub issue opens when something new turns up.
 - **`build_page.py`** turns the results into a styled web page, `docs/index.html`, published with GitHub Pages at https://mackenziegwinn.github.io/legiscan-watch/
 - **`data/bills_all.json`** is the running list behind the page (every bill seen, newest details, and what changed).
 - **`data/report.md`** is the GitHub issue body. On days with new bills it lists **New** and **Changed** bills separately, links to the page, and ends with a short ready-to-send email (counts by concern level plus the page link, no bill details).
