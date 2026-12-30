@@ -21,11 +21,17 @@ jobs:
         env:
           LEGISCAN_API_KEY: ${{ secrets.LEGISCAN_API_KEY }}
         run: python scan.py
+      # Builds docs/index.html (the styled web page). If this step ever fails, the data
+      # is still saved and the issue still opens; the run is marked failed at the end.
+      - name: Build web page
+        id: page
+        continue-on-error: true
+        run: python build_page.py
       - name: Save results
         run: |
           git config user.name "legiscan-bot"
           git config user.email "legiscan-bot@users.noreply.github.com"
-          git add data
+          git add data docs
           git commit -m "Daily scan $(date -u +%F)" || echo "Nothing to commit"
           git push
       - name: Open an issue with new findings
@@ -36,3 +42,8 @@ jobs:
           gh issue create \
             --title "LegiScan: new or changed bills $(date -u +%F)" \
             --body-file data/report.md
+      - name: Flag a failed page build
+        if: steps.page.outcome == 'failure'
+        run: |
+          echo "::error::build_page.py failed, so the web page was not updated today. See the 'Build web page' step."
+          exit 1
