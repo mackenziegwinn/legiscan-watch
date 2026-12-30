@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: write
+  issues: write
 
 jobs:
   scan:
@@ -27,3 +28,11 @@ jobs:
           git add data
           git commit -m "Daily scan $(date -u +%F)" || echo "Nothing to commit"
           git push
+      - name: Open an issue with new findings
+        if: hashFiles('data/report.md') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh issue create \
+            --title "LegiScan: new or changed bills $(date -u +%F)" \
+            --body-file data/report.md
