@@ -2223,6 +2223,30 @@
       "title": "Litigation Funding Transparency Act of 2026",
       "url": "https://legiscan.com/US/bill/SB3826/2025"
     },
+    "2115162": {
+      "bill_id": "2115162",
+      "bill_number": "H7751",
+      "change_hash": "44c04c2654e6ac9742649b338d146c21",
+      "changes": [],
+      "description": "COURTS AND CIVIL PROCEDURE -- PROCEDURE GENERALLY -- LITIGATION LENDING AGREEMENTS - Makes litigation loan agreements subject to state usury laws.",
+      "first_seen": "2026-12-30",
+      "last_action": "Meeting postponed (06/03/2026)",
+      "last_action_date": "2026-06-02",
+      "last_changed": "2026-12-30",
+      "matched_queries": [
+        "\"litigation financing\" OR \"litigation funding\" OR \"third-party litigation\""
+      ],
+      "reason": "new",
+      "relevance": 61.0,
+      "session": "2026 Regular Session",
+      "state": "RI",
+      "state_link": "https://status.rilegislature.gov/",
+      "status": "Introduced",
+      "status_code": 1,
+      "status_date": "2026-02-12",
+      "title": "Makes litigation loan agreements subject to state usury laws.",
+      "url": "https://legiscan.com/RI/bill/H7751/2026"
+    },
     "2115231": {
       "bill_id": "2115231",
       "bill_number": "H7749",
@@ -2533,6 +2557,54 @@
       "title": "Adds to existing law to establish the Litigation Financing Transparency, National Security, and Consumer Protection Act.",
       "url": "https://legiscan.com/ID/bill/H0946/2026"
     },
+    "2138604": {
+      "bill_id": "2138604",
+      "bill_number": "H5281",
+      "change_hash": "e24e7acf00d172ccd17d99b55c2ebe2f",
+      "changes": [],
+      "description": "Relativerelative to fraud, exploitation, criminal offenses, firearms, drugs, juvenile matters and other judiciary related issues",
+      "first_seen": "2026-12-30",
+      "last_action": "Reported from the committee on The Judiciary (under House Rule 27)",
+      "last_action_date": "2026-03-26",
+      "last_changed": "2026-12-30",
+      "matched_queries": [
+        "\"litigation financing\" OR \"litigation funding\" OR \"third-party litigation\""
+      ],
+      "reason": "new",
+      "relevance": 60.0,
+      "session": "194th General Court",
+      "state": "MA",
+      "state_link": "https://malegislature.gov/Bills/194/H5281",
+      "status": "Introduced",
+      "status_code": 1,
+      "status_date": "2026-03-26",
+      "title": "Study Order",
+      "url": "https://legiscan.com/MA/bill/H5281/2025"
+    },
+    "2141094": {
+      "bill_id": "2141094",
+      "bill_number": "S3196",
+      "change_hash": "ebf7f1384558d7b005325bb35951d860",
+      "changes": [],
+      "description": "COURTS AND CIVIL PROCEDURE -- PROCEDURE GENERALLY -- LITIGATION LENDING AGREEMENTS - Makes litigation loan agreements subject to state usury laws.",
+      "first_seen": "2026-12-30",
+      "last_action": "Committee recommended measure be held for further study",
+      "last_action_date": "2026-04-16",
+      "last_changed": "2026-12-30",
+      "matched_queries": [
+        "\"litigation financing\" OR \"litigation funding\" OR \"third-party litigation\""
+      ],
+      "reason": "new",
+      "relevance": 61.0,
+      "session": "2026 Regular Session",
+      "state": "RI",
+      "state_link": "https://status.rilegislature.gov/",
+      "status": "Introduced",
+      "status_code": 1,
+      "status_date": "2026-04-03",
+      "title": "Makes litigation loan agreements subject to state usury laws.",
+      "url": "https://legiscan.com/RI/bill/S3196/2026"
+    },
     "2141096": {
       "bill_id": "2141096",
       "bill_number": "S3189",
@@ -2837,6 +2909,30 @@
       "status_date": null,
       "title": "Victim Amendments",
       "url": "https://legiscan.com/UT/bill/HB0092/2027"
+    },
+    "2168221": {
+      "bill_id": "2168221",
+      "bill_number": "H3632",
+      "change_hash": "9a3f1ee150fe01d8dfa30f95df8e1295",
+      "changes": [],
+      "description": "Amend The South Carolina Code Of Laws By Enacting The \u201csouth Carolina Legal Consumer Protection Act\u201d By Adding Section 40\u20115\u2011365 So As To Prohibit The Compensated Sale And Referral Of Prospective Legal Clients, Provide Consumer Protections, Establish Penalties And Remedies, And Preserve Lawful Advertising And Financing Arrangements.view Full Text",
+      "first_seen": "2026-12-30",
+      "last_action": "Prefiled",
+      "last_action_date": "2026-12-10",
+      "last_changed": "2026-12-30",
+      "matched_queries": [
+        "\"litigation financing\" OR \"litigation funding\" OR \"third-party litigation\""
+      ],
+      "reason": "new",
+      "relevance": 61.0,
+      "session": "127th General Assembly",
+      "state": "SC",
+      "state_link": "https://www.scstatehouse.gov/billsearch.php?billnumbers=3632&session=127&summary=B",
+      "status": "Prefiled",
+      "status_code": 0,
+      "status_date": null,
+      "title": "South Carolina Legal Consumer Protection Act",
+      "url": "https://legiscan.com/SC/bill/H3632/2027"
     }
   }
 }
