@@ -1,5 +1,10 @@
 {
   "bills": {
+    "1900443": {
+      "change_hash": "4c2e8b160d97099a63108951492c854e",
+      "first_seen": "2026-12-30",
+      "last_reported": "2026-12-30"
+    },
     "1903307": {
       "change_hash": "c32a6c2420945f0d3e4c25fe6e793fae",
       "first_seen": "2026-12-30",
@@ -15,8 +20,23 @@
       "first_seen": "2026-12-30",
       "last_reported": "2026-12-30"
     },
+    "1916743": {
+      "change_hash": "f96baf98b33a43e2998ec9483cd42d1b",
+      "first_seen": "2026-12-30",
+      "last_reported": "2026-12-30"
+    },
     "1917393": {
       "change_hash": "f63bfdd6fd15ec6af0a7a50393fc11ff",
+      "first_seen": "2026-12-30",
+      "last_reported": "2026-12-30"
+    },
+    "1931228": {
+      "change_hash": "c02095960a0c8224ab0dce0e3f222953",
+      "first_seen": "2026-12-30",
+      "last_reported": "2026-12-30"
+    },
+    "1937121": {
+      "change_hash": "25398c44905a8a9b116b7ca1090b641b",
       "first_seen": "2026-12-30",
       "last_reported": "2026-12-30"
     },
@@ -27,6 +47,11 @@
     },
     "1941049": {
       "change_hash": "20003478363fa25e7f8692c99e23d296",
+      "first_seen": "2026-12-30",
+      "last_reported": "2026-12-30"
+    },
+    "1945751": {
+      "change_hash": "8899db590f07ad28420cec41b8021e3c",
       "first_seen": "2026-12-30",
       "last_reported": "2026-12-30"
     },
@@ -70,8 +95,33 @@
       "first_seen": "2026-12-30",
       "last_reported": "2026-12-30"
     },
+    "1957339": {
+      "change_hash": "0b2f8b10baa13c51c4d62d2615237841",
+      "first_seen": "2026-12-30",
+      "last_reported": "2026-12-30"
+    },
+    "1960057": {
+      "change_hash": "41605682637a30faaa7ed2f433ce59fa",
+      "first_seen": "2026-12-30",
+      "last_reported": "2026-12-30"
+    },
     "1962770": {
       "change_hash": "4dae950fa6d7f9c2b01e0c9ef277481b",
+      "first_seen": "2026-12-30",
+      "last_reported": "2026-12-30"
+    },
+    "1963675": {
+      "change_hash": "9286339126f1affba3a7adce26a15ed9",
+      "first_seen": "2026-12-30",
+      "last_reported": "2026-12-30"
+    },
+    "1973481": {
+      "change_hash": "11d8c2a4ae506ab3898c4a2309479281",
+      "first_seen": "2026-12-30",
+      "last_reported": "2026-12-30"
+    },
+    "1978856": {
+      "change_hash": "5a8b565968f46300c4ccf768dcf83ca6",
       "first_seen": "2026-12-30",
       "last_reported": "2026-12-30"
     },
@@ -82,6 +132,26 @@
     },
     "1990086": {
       "change_hash": "2c444ca1ba19d35e1c7ccc0dda7823ef",
+      "first_seen": "2026-12-30",
+      "last_reported": "2026-12-30"
+    },
+    "1992075": {
+      "change_hash": "6e24820fbad2850ddfdbe661bb54fd79",
+      "first_seen": "2026-12-30",
+      "last_reported": "2026-12-30"
+    },
+    "1992157": {
+      "change_hash": "eed2085cbd0c88b12f9c4d6977c03a31",
+      "first_seen": "2026-12-30",
+      "last_reported": "2026-12-30"
+    },
+    "1992938": {
+      "change_hash": "0c1e565fbae7d169890df5e4537051a8",
+      "first_seen": "2026-12-30",
+      "last_reported": "2026-12-30"
+    },
+    "1996372": {
+      "change_hash": "1a296a57ac83e7e85d06aa7d51c2a3f1",
       "first_seen": "2026-12-30",
       "last_reported": "2026-12-30"
     },
@@ -105,8 +175,48 @@
       "first_seen": "2026-12-30",
       "last_reported": "2026-12-30"
     },
+    "2005582": {
+      "change_hash": "55906e872e4f003434a356c93966fd18",
+      "first_seen": "2026-12-30",
+      "last_reported": "2026-12-30"
+    },
+    "2008956": {
+      "change_hash": "c30fb65cedeaec7822eab6b6537d3a9f",
+      "first_seen": "2026-12-30",
+      "last_reported": "2026-12-30"
+    },
+    "2009016": {
+      "change_hash": "a53e258eb7b01d8056890079b14378f8",
+      "first_seen": "2026-12-30",
+      "last_reported": "2026-12-30"
+    },
     "2010618": {
       "change_hash": "0b078b2ef087a12afc7b22f4f3777f9c",
+      "first_seen": "2026-12-30",
+      "last_reported": "2026-12-30"
+    },
+    "2011362": {
+      "change_hash": "79cc199e03fe60aad1ae89a94671405d",
+      "first_seen": "2026-12-30",
+      "last_reported": "2026-12-30"
+    },
+    "2012677": {
+      "change_hash": "a870e776cb6d3292a48c54ee02be09b0",
+      "first_seen": "2026-12-30",
+      "last_reported": "2026-12-30"
+    },
+    "2013552": {
+      "change_hash": "8ab33f0e7b85433ea7d14e0be8ad98c5",
+      "first_seen": "2026-12-30",
+      "last_reported": "2026-12-30"
+    },
+    "2018187": {
+      "change_hash": "3187f090eaf60df2513acf7ca073545c",
+      "first_seen": "2026-12-30",
+      "last_reported": "2026-12-30"
+    },
+    "2021638": {
+      "change_hash": "44c4c974b23d5eaa742fadefda0e3ee1",
       "first_seen": "2026-12-30",
       "last_reported": "2026-12-30"
     },
@@ -115,13 +225,43 @@
       "first_seen": "2026-12-30",
       "last_reported": "2026-12-30"
     },
+    "2032879": {
+      "change_hash": "8481e1384bca7c6e124a134a93bf09ca",
+      "first_seen": "2026-12-30",
+      "last_reported": "2026-12-30"
+    },
+    "2032921": {
+      "change_hash": "4b8a1023db0db0602783d7a20f218ca7",
+      "first_seen": "2026-12-30",
+      "last_reported": "2026-12-30"
+    },
+    "2046180": {
+      "change_hash": "91880402542c7c6d76544e34468ddb02",
+      "first_seen": "2026-12-30",
+      "last_reported": "2026-12-30"
+    },
     "2050261": {
       "change_hash": "377c47609f04ff20ac882473acd960b0",
       "first_seen": "2026-12-30",
       "last_reported": "2026-12-30"
     },
+    "2052132": {
+      "change_hash": "eba1151fb697760349c1c28b3243afa9",
+      "first_seen": "2026-12-30",
+      "last_reported": "2026-12-30"
+    },
     "2052275": {
       "change_hash": "7356c54145490862855e5d89da36f009",
+      "first_seen": "2026-12-30",
+      "last_reported": "2026-12-30"
+    },
+    "2053163": {
+      "change_hash": "25bb06e8373af29e3c41f7a19ae6432d",
+      "first_seen": "2026-12-30",
+      "last_reported": "2026-12-30"
+    },
+    "2053243": {
+      "change_hash": "cc533093883abc0eadd714d96fa24e87",
       "first_seen": "2026-12-30",
       "last_reported": "2026-12-30"
     },
@@ -145,6 +285,11 @@
       "first_seen": "2026-12-30",
       "last_reported": "2026-12-30"
     },
+    "2055445": {
+      "change_hash": "67fc3945a95806df959fac06ff83a586",
+      "first_seen": "2026-12-30",
+      "last_reported": "2026-12-30"
+    },
     "2056409": {
       "change_hash": "38f37ee48318605f35c1d01fb72da162",
       "first_seen": "2026-12-30",
@@ -155,13 +300,43 @@
       "first_seen": "2026-12-30",
       "last_reported": "2026-12-30"
     },
+    "2060971": {
+      "change_hash": "3ffe24263fc87667870c052b7db77a1a",
+      "first_seen": "2026-12-30",
+      "last_reported": "2026-12-30"
+    },
+    "2065245": {
+      "change_hash": "c2e03a0e95a7a536661284043dec12c7",
+      "first_seen": "2026-12-30",
+      "last_reported": "2026-12-30"
+    },
     "2065327": {
       "change_hash": "b71e4070872b18d46edfdbe4b6668202",
       "first_seen": "2026-12-30",
       "last_reported": "2026-12-30"
     },
+    "2065773": {
+      "change_hash": "1affb0e755cfeb0bbf8ec9323589f26a",
+      "first_seen": "2026-12-30",
+      "last_reported": "2026-12-30"
+    },
+    "2067036": {
+      "change_hash": "3a475ceacc3e94b93fb8fe7555259e45",
+      "first_seen": "2026-12-30",
+      "last_reported": "2026-12-30"
+    },
     "2067445": {
       "change_hash": "91c4873513eeb96adbd168c71b9ecc34",
+      "first_seen": "2026-12-30",
+      "last_reported": "2026-12-30"
+    },
+    "2067462": {
+      "change_hash": "d22b9c28f30bc16e765f4e70fe43f39f",
+      "first_seen": "2026-12-30",
+      "last_reported": "2026-12-30"
+    },
+    "2068343": {
+      "change_hash": "5f9277c9dc33d47ab5369d52ffee65ba",
       "first_seen": "2026-12-30",
       "last_reported": "2026-12-30"
     },
@@ -190,6 +365,16 @@
       "first_seen": "2026-12-30",
       "last_reported": "2026-12-30"
     },
+    "2074626": {
+      "change_hash": "625064a74d82d5329f790860cec98ecc",
+      "first_seen": "2026-12-30",
+      "last_reported": "2026-12-30"
+    },
+    "2075447": {
+      "change_hash": "045ed3fa6890c1d11f3e0b43fb0dd2d1",
+      "first_seen": "2026-12-30",
+      "last_reported": "2026-12-30"
+    },
     "2078547": {
       "change_hash": "df0ced5c67d4567c9953c81fe3572f72",
       "first_seen": "2026-12-30",
@@ -202,6 +387,11 @@
     },
     "2082048": {
       "change_hash": "4306178b39db517a1685e407188d03fb",
+      "first_seen": "2026-12-30",
+      "last_reported": "2026-12-30"
+    },
+    "2085759": {
+      "change_hash": "5a91369344fef49966fcd8b8cbd40b9a",
       "first_seen": "2026-12-30",
       "last_reported": "2026-12-30"
     },
@@ -220,6 +410,16 @@
       "first_seen": "2026-12-30",
       "last_reported": "2026-12-30"
     },
+    "2091844": {
+      "change_hash": "bf99b78a996e550e0194f3d5adece0f5",
+      "first_seen": "2026-12-30",
+      "last_reported": "2026-12-30"
+    },
+    "2092013": {
+      "change_hash": "59061d6f2982d18636a95a878525dbd9",
+      "first_seen": "2026-12-30",
+      "last_reported": "2026-12-30"
+    },
     "2095648": {
       "change_hash": "b28d4a1fe671b017aa8c25970902f5b8",
       "first_seen": "2026-12-30",
@@ -230,8 +430,28 @@
       "first_seen": "2026-12-30",
       "last_reported": "2026-12-30"
     },
+    "2098086": {
+      "change_hash": "db346821e82d6ac63e993584f23ee942",
+      "first_seen": "2026-12-30",
+      "last_reported": "2026-12-30"
+    },
+    "2103581": {
+      "change_hash": "5bf3bc43d3153d7eff8b1b39e5006e63",
+      "first_seen": "2026-12-30",
+      "last_reported": "2026-12-30"
+    },
+    "2108985": {
+      "change_hash": "aa5edccf51ed5e58681726ab82438043",
+      "first_seen": "2026-12-30",
+      "last_reported": "2026-12-30"
+    },
     "2111184": {
       "change_hash": "cd1a486df7554c1fdaafc372fb4eb0bc",
+      "first_seen": "2026-12-30",
+      "last_reported": "2026-12-30"
+    },
+    "2112638": {
+      "change_hash": "e469a986263196577ce8a7c4aeaf23a4",
       "first_seen": "2026-12-30",
       "last_reported": "2026-12-30"
     },
@@ -240,13 +460,58 @@
       "first_seen": "2026-12-30",
       "last_reported": "2026-12-30"
     },
+    "2114797": {
+      "change_hash": "02d00f68800d6b080a31117a7174a435",
+      "first_seen": "2026-12-30",
+      "last_reported": "2026-12-30"
+    },
+    "2114916": {
+      "change_hash": "91ac88750fe479529aeb1a7db42b0b37",
+      "first_seen": "2026-12-30",
+      "last_reported": "2026-12-30"
+    },
     "2115231": {
       "change_hash": "d3bedaf42923eaba4ff792c5c22c97a3",
       "first_seen": "2026-12-30",
       "last_reported": "2026-12-30"
     },
+    "2115243": {
+      "change_hash": "b458822f7c72c1bf324cb276b3f6ef75",
+      "first_seen": "2026-12-30",
+      "last_reported": "2026-12-30"
+    },
+    "2117563": {
+      "change_hash": "0b0e264f115a98ce5a9c0920b0311523",
+      "first_seen": "2026-12-30",
+      "last_reported": "2026-12-30"
+    },
+    "2118119": {
+      "change_hash": "772a2d93f98b75cb85775a8d1231ab15",
+      "first_seen": "2026-12-30",
+      "last_reported": "2026-12-30"
+    },
     "2118226": {
       "change_hash": "2eeb0d5d11cf42ff80a9efadfc819da0",
+      "first_seen": "2026-12-30",
+      "last_reported": "2026-12-30"
+    },
+    "2121120": {
+      "change_hash": "31dc15c163fb330278e8f7259202ec8f",
+      "first_seen": "2026-12-30",
+      "last_reported": "2026-12-30"
+    },
+    "2122159": {
+      "change_hash": "7ae0821b31945ef771a12f0a0ed8a712",
+      "first_seen": "2026-12-30",
+      "last_reported": "2026-12-30"
+    },
+    "2122506": {
+      "change_hash": "a079d127d9722a46f6f239e1105ad714",
+      "first_seen": "2026-12-30",
+      "last_reported": "2026-12-30"
+    },
+    "2129233": {
+      "change_hash": "b336dbdcc6a3ca6395f13f8b52f968ff",
       "first_seen": "2026-12-30",
       "last_reported": "2026-12-30"
     },
@@ -265,13 +530,38 @@
       "first_seen": "2026-12-30",
       "last_reported": "2026-12-30"
     },
+    "2138056": {
+      "change_hash": "24a24cf35772674337112fc474bb7732",
+      "first_seen": "2026-12-30",
+      "last_reported": "2026-12-30"
+    },
     "2141096": {
       "change_hash": "2c39e997d3fec3b636c5be0afb20c796",
       "first_seen": "2026-12-30",
       "last_reported": "2026-12-30"
     },
+    "2145668": {
+      "change_hash": "007145d19923008dee4dcb45d2a57806",
+      "first_seen": "2026-12-30",
+      "last_reported": "2026-12-30"
+    },
+    "2146073": {
+      "change_hash": "9e8520e52c4bfe38ca895d6136add935",
+      "first_seen": "2026-12-30",
+      "last_reported": "2026-12-30"
+    },
     "2149710": {
       "change_hash": "450c003b52af384e33f4cb0390e57944",
+      "first_seen": "2026-12-30",
+      "last_reported": "2026-12-30"
+    },
+    "2150053": {
+      "change_hash": "04e5a006ca6d92fac06f54aa2188c35e",
+      "first_seen": "2026-12-30",
+      "last_reported": "2026-12-30"
+    },
+    "2157773": {
+      "change_hash": "20c20162130513616c1fe3595efc0d93",
       "first_seen": "2026-12-30",
       "last_reported": "2026-12-30"
     },
@@ -292,6 +582,16 @@
     },
     "2165214": {
       "change_hash": "2ee1d7441f7fff43bc4bec94eef188cd",
+      "first_seen": "2026-12-30",
+      "last_reported": "2026-12-30"
+    },
+    "2166265": {
+      "change_hash": "c4162336988ca71e64461823738a0b18",
+      "first_seen": "2026-12-30",
+      "last_reported": "2026-12-30"
+    },
+    "2166371": {
+      "change_hash": "021bb4da2bb05a1bc85b990ad25f6e2b",
       "first_seen": "2026-12-30",
       "last_reported": "2026-12-30"
     },
