@@ -70,12 +70,17 @@ def call(op, **params):
     params.update(key=KEY, op=op)
     url = API + "?" + urllib.parse.urlencode(params)
     data = None
+    request = urllib.request.Request(url, headers={
+        "User-Agent": "Mozilla/5.0 (compatible; MarrickLegiscanWatch/1.0; internal bill monitor)",
+        "Accept": "application/json",
+    })
     for attempt in range(3):
         try:
-            with urllib.request.urlopen(url, timeout=60) as resp:
+            with urllib.request.urlopen(request, timeout=60) as resp:
                 data = json.load(resp)
             break
         except Exception as exc:  # noqa: BLE001
+            print(f"  attempt {attempt + 1} for {op} failed: {scrub(exc)}", flush=True)
             if attempt == 2:
                 raise RuntimeError(f"{op} failed: {scrub(exc)}") from None
             time.sleep(5 * (attempt + 1))
@@ -155,6 +160,9 @@ def main():
             data = call("getSearchRaw", state="ALL", query=query, year=SEARCH_YEAR)
         except Exception as exc:  # noqa: BLE001
             errors.append(f"search {query}: {scrub(exc)}")
+            if len(errors) >= 2 and not found:
+                errors.append("Stopping early: first two searches failed")
+                break
             continue
         result = data.get("searchresult", data)
         summary = result.get("summary", {}) if isinstance(result, dict) else {}
@@ -214,6 +222,8 @@ def main():
     STATE_FILE.write_text(json.dumps(state, indent=2, sort_keys=True))
     print(f"{today}: {len(found)} hits, {len(reported)} reported, "
           f"{len(deferred)} deferred, {queries_used} queries, {len(errors)} errors")
+    for message in errors:
+        print("ERROR:", message)
     if errors and not reported and not found:
         sys.exit("All searches failed; see data/latest.json")
 
