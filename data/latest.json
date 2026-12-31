@@ -1,27 +1,10 @@
 {
-  "run_date": "2026-12-30",
+  "run_date": "2026-12-31",
   "attribution": "Bill data from LegiScan (https://legiscan.com), CC BY 4.0",
-  "queries_used_this_run": 13,
+  "queries_used_this_run": 9,
   "search_hits_above_threshold": 124,
   "new_or_changed": [],
   "deferred_to_next_run": 0,
-  "introduced_dates": [
-    {
-      "bill_id": "2166265",
-      "introduced_date": "2026-12-04"
-    },
-    {
-      "bill_id": "2166371",
-      "introduced_date": "2026-12-04"
-    },
-    {
-      "bill_id": "2167325",
-      "introduced_date": "2026-12-10"
-    },
-    {
-      "bill_id": "2168221",
-      "introduced_date": "2026-12-10"
-    }
-  ],
+  "introduced_dates": [],
   "errors": []
 }
