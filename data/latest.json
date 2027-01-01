@@ -1,9 +1,32 @@
 {
-  "run_date": "2026-12-31",
+  "run_date": "2027-01-01",
   "attribution": "Bill data from LegiScan (https://legiscan.com), CC BY 4.0",
-  "queries_used_this_run": 9,
-  "search_hits_above_threshold": 124,
-  "new_or_changed": [],
+  "queries_used_this_run": 10,
+  "search_hits_above_threshold": 41,
+  "new_or_changed": [
+    {
+      "bill_id": "2072086",
+      "state": "US",
+      "bill_number": "HB7015",
+      "title": "Protecting TPLF From Abuse Act Protecting Third Party Litigation Funding From Abuse Act",
+      "description": "To amend title 28, United States Code, to protect legal proceedings from manipulation and provide for transparency and oversight of third-party beneficiaries in civil actions.",
+      "status_code": 1,
+      "status": "Introduced",
+      "status_date": "2026-01-12",
+      "introduced_date": "2026-01-12",
+      "last_action_date": "2026-01-12",
+      "last_action": "Introduced in House",
+      "session": "119th Congress",
+      "url": "https://legiscan.com/US/bill/HB7015/2025",
+      "state_link": "https://www.congress.gov/bill/119th-congress/house-bill/7015/all-info",
+      "change_hash": "78fcb14bc50c3585e127605684c3d4e9",
+      "reason": "new",
+      "relevance": 61.0,
+      "matched_queries": [
+        "\"litigation financing\" OR \"litigation funding\" OR \"third-party litigation\""
+      ]
+    }
+  ],
   "deferred_to_next_run": 0,
   "introduced_dates": [],
   "errors": []

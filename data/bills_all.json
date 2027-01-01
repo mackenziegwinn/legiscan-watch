@@ -1797,6 +1797,31 @@
       "title": "An act relating to banking, insurance, and securities",
       "url": "https://legiscan.com/VT/bill/H0648/2025"
     },
+    "2072086": {
+      "bill_id": "2072086",
+      "bill_number": "HB7015",
+      "change_hash": "78fcb14bc50c3585e127605684c3d4e9",
+      "changes": [],
+      "description": "To amend title 28, United States Code, to protect legal proceedings from manipulation and provide for transparency and oversight of third-party beneficiaries in civil actions.",
+      "first_seen": "2027-01-01",
+      "introduced_date": "2026-01-12",
+      "last_action": "Introduced in House",
+      "last_action_date": "2026-01-12",
+      "last_changed": "2027-01-01",
+      "matched_queries": [
+        "\"litigation financing\" OR \"litigation funding\" OR \"third-party litigation\""
+      ],
+      "reason": "new",
+      "relevance": 61.0,
+      "session": "119th Congress",
+      "state": "US",
+      "state_link": "https://www.congress.gov/bill/119th-congress/house-bill/7015/all-info",
+      "status": "Introduced",
+      "status_code": 1,
+      "status_date": "2026-01-12",
+      "title": "Protecting TPLF From Abuse Act Protecting Third Party Litigation Funding From Abuse Act",
+      "url": "https://legiscan.com/US/bill/HB7015/2025"
+    },
     "2074626": {
       "bill_id": "2074626",
       "bill_number": "S2357",
@@ -3061,11 +3086,8 @@
   },
   "latest_batch": {
     "bills": {
-      "2115162": "new",
-      "2138604": "new",
-      "2141094": "new",
-      "2168221": "new"
+      "2072086": "new"
     },
-    "run_date": "2026-12-30"
+    "run_date": "2027-01-01"
   }
 }
